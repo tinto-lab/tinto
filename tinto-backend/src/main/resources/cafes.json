@@ -1,0 +1,23 @@
+[
+  {
+    "id": "1b9d67fe-b000-643f-8000-000000000000",
+    "name": "The Daily Grind",
+    "instagram_url": "https://www.instagram.com/thedailygrind",
+    "email": "info@thedailygrind.com",
+    "phone_number": "+1-555-123-4567"
+  },
+  {
+    "id": "1b9d67fe-b001-643f-8000-000000000000",
+    "name": "Cafe Blossom",
+    "instagram_url": "https://www.instagram.com/cafeblossom",
+    "email": "hello@cafeblossom.com",
+    "phone_number": "+1-555-987-6543"
+  },
+  {
+    "id": "1b9d67fe-b002-643f-8000-000000000000",
+    "name": "Bean Scene",
+    "instagram_url": "https://www.instagram.com/beanscene",
+    "email": "contact@beanscene.co",
+    "phone_number": "+1-555-234-5678"
+  }
+]
