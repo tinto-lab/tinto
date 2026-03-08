@@ -1,11 +1,9 @@
 import SwiftUI
+import CoreLocation
 
 struct ExploreView: View {
-    @Binding var cafes: [Cafe]
-    @Binding var isLoadingCafes: Bool
-    @Binding var cafesError: String?
-    let makeAPICall: () async -> Void
-    let loadCafes: () async -> Void
+    @State var viewModel = ExploreViewModel()
+    let userLocation: CLLocationCoordinate2D?
 
     var body: some View {
         VStack {
@@ -17,51 +15,70 @@ struct ExploreView: View {
                 Spacer()
             }
             .padding()
+            
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.gray)
+                TextField("Search cafes...", text: $viewModel.searchText)
+                    .textFieldStyle(.plain)
+                
+                if !viewModel.searchText.isEmpty {
+                    Button(action: {
+                        viewModel.searchText = ""
+                    }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.gray)
+                    }
+                }
+            }
+            .padding(10)
+            .background(Color(.systemGray6))
+            .cornerRadius(10)
+            .padding(.horizontal)
 
             ScrollView {
-                if isLoadingCafes {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = cafesError {
-                    Text(error)
-                        .foregroundColor(.red)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if cafes.isEmpty {
-                    Text("No cafes found.")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if viewModel.isLoadingCafes {
+                    Spacer()
+                    Text("Looking cafes...")
+                    Spacer()
+                } else if let error = viewModel.cafesError {
+                    Spacer()
+                    Text(error).foregroundColor(.red)
+                    Spacer()
+                } else if viewModel.cafes.isEmpty {
+                    Spacer()
+                    Text(viewModel.searchText.isEmpty ? "No cafes found." : "No cafes match your search.")
+                    Spacer()
                 } else {
                     LazyVStack {
-                        ForEach(cafes) { cafe in
-                            CardView(title: cafe.name) {}
-                                .onTapGesture {
-                                    Task {
-                                        await makeAPICall()
-                                    }
-                                }
+                        ForEach(viewModel.cafes) { cafe in
+                            NavigationLink(destination: CafeDetailView(cafe: cafe)) {
+                                CardView(title: cafe.name, subtitle: cafe.address)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding()
                 }
             }
+            .refreshable {
+                await viewModel.loadCafes()
+            }
         }
         .task {
-            if cafes.isEmpty && !isLoadingCafes {
-                await loadCafes()
+            if viewModel.cafes.isEmpty && !viewModel.isLoadingCafes {
+                await viewModel.loadCafes()
             }
         }
     }
 }
 
 #Preview {
-    @Previewable @State var cafes: [Cafe] = []
-    @Previewable @State var isLoadingCafes = false
-    @Previewable @State var cafesError: String? = nil
+    @Previewable let userLocation: CLLocationCoordinate2D? = nil
 
-    ExploreView(
-        cafes: $cafes,
-        isLoadingCafes: $isLoadingCafes,
-        cafesError: $cafesError,
-        makeAPICall: { },
-        loadCafes: { }
-    )
+    NavigationStack {
+        ExploreView(
+            userLocation: userLocation
+        )
+    }
 }
