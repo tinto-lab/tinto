@@ -1,70 +1,100 @@
-# tinto-backend
+# Tinto Backend
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+REST API backend for the Tinto loyalty program. Built with Quarkus (Kotlin, reactive stack) and PostgreSQL 18.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+## Tech Stack
 
-## Running the application in dev mode
+- **Runtime**: Quarkus 3.30.2, Kotlin 2.3.21, Java 25
+- **HTTP**: `quarkus-rest` (reactive, Vert.x-based)
+- **Database**: PostgreSQL 18, `quarkus-reactive-pg-client`
+- **Migrations**: Flyway
+- **Auth**: Google & Apple Sign-In (ID token exchange → own JWT via SmallRye JWT)
 
-You can run your application in dev mode that enables live coding using:
+## Prerequisites
 
-```shell script
+- Java 25+
+- Docker (for local Postgres and tests)
+
+## Setup
+
+### 1. Configure application properties
+
+Edit `src/main/resources/application.properties` and fill in:
+
+```properties
+tinto.auth.google.client-id=<your-google-client-id>
+tinto.auth.apple.client-id=<your-apple-bundle-id>
+```
+
+### 2. Generate JWT key pair
+
+```bash
+openssl genrsa -out src/main/resources/privateKey.pem 2048
+openssl rsa -in src/main/resources/privateKey.pem -pubout -out src/main/resources/publicKey.pem
+```
+
+Both files are git-ignored and must be provisioned on every environment.
+
+### 3. Run in dev mode
+
+```bash
 ./gradlew quarkusDev
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+Quarkus Dev Services automatically starts a `postgres:18-alpine` container on the first run — no manual Docker setup needed. Flyway applies migrations on startup.
 
-## Packaging and running the application
+## API
 
-The application can be packaged using:
+### Authentication
 
-```shell script
-./gradlew build
+**`POST /auth/login`**
+
+Exchange a Google or Apple ID token for a Tinto JWT.
+
+```json
+// Request
+{ "provider": "GOOGLE", "idToken": "eyJ..." }
+
+// Response
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com" }
 ```
 
-It produces the `quarkus-run.jar` file in the `build/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `build/quarkus-app/lib/` directory.
+> **Apple note:** Apple only sends `name` on the first login. Pass it as an extra field on registration:
+> `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }`
 
-The application is now runnable using `java -jar build/quarkus-app/quarkus-run.jar`.
+Use the returned `token` as a Bearer token on all subsequent requests.
 
-If you want to build an _über-jar_, execute the following command:
+### Vendors
 
-```shell script
-./gradlew build -Dquarkus.package.jar.type=uber-jar
+All vendor endpoints require `Authorization: Bearer <token>`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/vendors?q=cafes&name=<query>` | Search vendors by type and name |
+| `GET` | `/vendors/cafes` | List all cafes |
+
+## Generating a dev JWT token
+
+To test authenticated endpoints locally without going through Google/Apple:
+
+```bash
+./gradlew generateToken
 ```
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar build/*-runner.jar`.
+Copy the printed token and use it as `Authorization: Bearer <token>` in your HTTP client.
 
-## Creating a native executable
+## Running Tests
 
-You can create a native executable using:
+Tests use Testcontainers and spin up a real PostgreSQL 18 instance automatically. Docker must be running.
 
-```shell script
-./gradlew build -Dquarkus.native.enabled=true
+```bash
+./gradlew test
 ```
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+## Database
 
-```shell script
-./gradlew build -Dquarkus.native.enabled=true -Dquarkus.native.container-build=true
-```
+Migrations live in `src/main/resources/db/migration/`. Flyway applies them at startup (`migrate-at-start=true`).
 
-You can then execute your native executable with: `./build/tinto-backend-1.0.0-SNAPSHOT-runner`
-
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/gradle-tooling>.
-
-## Related Guides
-
-- REST ([guide](https://quarkus.io/guides/rest)): A Jakarta REST implementation utilizing build time processing and Vert.x. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it.
-- REST Jackson ([guide](https://quarkus.io/guides/rest#json-serialisation)): Jackson serialization support for Quarkus REST. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it
-- Kotlin ([guide](https://quarkus.io/guides/kotlin)): Write your services in Kotlin
-
-## Provided Code
-
-### REST
-
-Easily start your REST Web Services
-
-[Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
-# tinto
-# tinto-backend
+| Table | Description |
+|-------|-------------|
+| `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |

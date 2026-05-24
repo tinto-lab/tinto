@@ -2,6 +2,7 @@ package tinto.http
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.quarkus.security.Authenticated
 import jakarta.inject.Inject
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.POST
@@ -45,13 +46,13 @@ class VendorResource {
     @GET
     @Path("cafes")
     @Produces(MediaType.APPLICATION_JSON)
-    suspend fun getCafes(): String {
-        delay(1000)
+    fun getCafes(): String {
         val inputStream: InputStream? = VendorResource::class.java.getResourceAsStream("/cafes.json")
         return inputStream?.bufferedReader(StandardCharsets.UTF_8)?.readText() ?: "[]"
     }
 
     @POST
+    @Authenticated
     @Path("cafes")
     @Produces(MediaType.APPLICATION_JSON)
     fun createCafes() {
