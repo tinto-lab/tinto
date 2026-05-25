@@ -14,6 +14,9 @@ dependencies {
     implementation project(':')
     // Explicitly declare deps that are 'implementation' (not exported) in the main project
     implementation 'io.smallrye:smallrye-jwt-build'
+    // QR code generation
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.google.zxing:javase:3.5.3'
 }
 
 java {
@@ -24,6 +27,12 @@ java {
 compileKotlin {
     kotlinOptions.jvmTarget = JavaVersion.VERSION_25
     kotlinOptions.javaParameters = true
+}
+
+task generateQR(type: JavaExec, group: 'development', description: 'Generate a signed check-in QR code PNG') {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'tinto.dev.GenerateQRKt'
+    systemProperty 'projectDir', rootProject.projectDir
 }
 
 task generateToken(type: JavaExec, group: 'development', description: 'Generate a dev JWT token for local testing') {

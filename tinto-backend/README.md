@@ -100,15 +100,37 @@ Remove a role from the user's account. Returns `400` if it would leave the accou
 | `GET` | `/vendors?q=cafes&name=<query>` | Search vendors by type and name |
 | `GET` | `/vendors/cafes` | List all cafes |
 
-## Generating a dev JWT token
+## Dev tools
 
-To test authenticated endpoints locally without going through Google/Apple:
+### Generate a JWT token for authenticated API calls
 
 ```bash
-./gradlew generateToken
+./gradlew :scripts:generateToken -q
 ```
 
 Copy the printed token and use it as `Authorization: Bearer <token>` in your HTTP client.
+
+### Generate a signed check-in QR code
+
+Produces `qr-checkin.png` in the project root — scan it with the iOS app (Customer mode) to test the check-in flow end-to-end.
+
+```bash
+./gradlew :scripts:generateQR -q
+open qr-checkin.png
+```
+
+The token is signed with `privateKey.pem` using RS256. The iOS app verifies the signature against the PKCS#1 form of `publicKey.pem`.
+
+### Generate an invalid QR code (signature verification testing)
+
+```bash
+JWT=$(./gradlew :scripts:generateQR -q | grep "JWT:" | cut -d' ' -f2)
+INVALID_JWT="${JWT%?}X"
+python3 -c "import qrcode; qrcode.make('$INVALID_JWT').save('qr-invalid.png')"
+open qr-invalid.png
+```
+
+Scanning this should show "QR code signature is invalid." in the app.
 
 ## Running Tests
 
