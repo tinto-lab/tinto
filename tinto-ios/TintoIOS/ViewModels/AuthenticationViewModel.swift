@@ -13,34 +13,36 @@ class AuthenticationViewModel {
     var currentUser: User?
     var isLoading = false
     var errorMessage: String?
-    
+    var isNewUser = false
+
     var isAuthenticated: Bool {
         currentUser != nil
     }
-    
+
     private let authService = AuthenticationService()
     private let userDefaultsKey = "currentUser"
-    
+
     init() {
         loadSavedUser()
     }
-    
-    // MARK: - Sign In Methods
-    
+
+    // MARK: - Sign In / Sign Up
+
     @MainActor
-    func signInWithGoogle() async {
+    func signInWithGoogle(as userType: User.UserType) async {
         isLoading = true
         errorMessage = nil
-        
+
         do {
-            let user = try await authService.signInWithGoogle()
-            currentUser = user
-            saveUser(user)
+            let result = try await authService.signInWithGoogle(as: userType)
+            currentUser = result.user
+            isNewUser = result.isNewUser
+            saveUser(result.user)
         } catch {
             errorMessage = error.localizedDescription
             print("Google Sign In failed: \(error)")
         }
-        
+
         isLoading = false
     }
     

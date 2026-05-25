@@ -56,8 +56,10 @@ Exchange a Google or Apple ID token for a Tinto JWT.
 { "provider": "GOOGLE", "idToken": "eyJ..." }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com" }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "isNewUser": true }
 ```
+
+`isNewUser` is `true` when the account was just created, `false` on subsequent logins.
 
 > **Apple note:** Apple only sends `name` on the first login. Pass it as an extra field on registration:
 > `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }`

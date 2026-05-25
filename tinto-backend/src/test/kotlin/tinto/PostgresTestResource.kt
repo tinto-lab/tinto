@@ -1,12 +1,13 @@
 package tinto
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.postgresql.PostgreSQLContainer
+import org.testcontainers.utility.DockerImageName
 
 class PostgresTestResource : QuarkusTestResourceLifecycleManager {
 
     companion object {
-        private val container = PostgreSQLContainer("postgres:18-alpine")
+        private val container = PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"))
     }
 
     override fun start(): Map<String, String> {

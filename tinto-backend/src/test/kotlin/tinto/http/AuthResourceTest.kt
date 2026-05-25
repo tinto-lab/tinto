@@ -49,20 +49,32 @@ class AuthResourceTest {
     fun `POST auth login with Google token returns JWT and user info`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token"}""")
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"CUSTOMER"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
             .body("token", notNullValue())
             .body("userId", notNullValue())
             .body("email", equalTo("google@example.com"))
+            .body("userType", equalTo("CUSTOMER"))
+    }
+
+    @Test
+    fun `POST auth login with userType BUSINESS returns BUSINESS in response`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"BUSINESS"}""")
+            .`when`().post("/auth/login")
+            .then()
+            .statusCode(200)
+            .body("userType", equalTo("BUSINESS"))
     }
 
     @Test
     fun `POST auth login with Apple token returns JWT and user info`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"APPLE","idToken":"valid-apple-token","name":"Apple User"}""")
+            .body("""{"provider":"APPLE","idToken":"valid-apple-token","name":"Apple User","userType":"CUSTOMER"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
@@ -74,7 +86,7 @@ class AuthResourceTest {
     fun `POST auth login twice with same credentials returns same userId`() {
         val firstUserId = given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token"}""")
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"CUSTOMER"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
@@ -82,7 +94,7 @@ class AuthResourceTest {
 
         val secondUserId = given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token"}""")
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"CUSTOMER"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
@@ -95,7 +107,7 @@ class AuthResourceTest {
     fun `POST auth login with blank provider returns 400`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"","idToken":"valid-google-token"}""")
+            .body("""{"provider":"","idToken":"valid-google-token","userType":"CUSTOMER"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(400)
@@ -105,7 +117,7 @@ class AuthResourceTest {
     fun `POST auth login with blank idToken returns 400`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":""}""")
+            .body("""{"provider":"GOOGLE","idToken":"","userType":"CUSTOMER"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(400)

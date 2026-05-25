@@ -60,8 +60,10 @@ Exchange a Google or Apple ID token for a Tinto JWT.
 { "provider": "GOOGLE", "idToken": "eyJ..." }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com" }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "isNewUser": true }
 ```
+
+`isNewUser` is `true` when the account was just created, `false` on subsequent logins.
 
 Apple only sends `name` on first login — pass it as an extra field on registration:
 
@@ -137,9 +139,21 @@ MVVM with Swift's `@Observable` framework. Views inject view models via `@Enviro
 
 ```
 TintoIOS/
-├── AppView.swift                      # Root tab view
-├── Views/                             # SwiftUI views
-├── ViewModels/                        # @Observable business logic
-├── Models/                            # Data types (User, Cafe)
-└── AuthenticationService.swift        # Google Sign-In integration
+├── TintoIOSApp.swift                  # App entry point
+├── AuthenticationService.swift        # Google Sign-In + backend auth
+├── AuthTokenStore.swift               # JWT storage
+├── Config.swift                       # Base URL config
+├── Views/
+│   ├── AppView.swift                  # Root tab view
+│   ├── ProfileView.swift              # Sign-in / sign-up / account
+│   ├── ExploreView.swift              # Cafe browsing
+│   ├── CafeDetailView.swift           # Cafe detail
+│   └── CardView.swift                 # Reusable card component
+├── ViewModels/
+│   ├── AuthenticationViewModel.swift  # Auth state (@Observable)
+│   ├── ExploreViewModel.swift         # Cafe list state
+│   └── ProfileViewModel.swift        # Profile state
+└── Models/
+    ├── User.swift
+    └── Cafe.swift
 ```

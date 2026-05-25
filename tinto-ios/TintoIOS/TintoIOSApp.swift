@@ -39,30 +39,5 @@ struct TintoIOSApp: App {
         }
     }
     
-    // Helper to get Client ID from GoogleService-Info.plist
-    private func getGoogleClientID() -> String? {
-        guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
-              let dict = NSDictionary(contentsOfFile: path) else {
-            print("⚠️ GoogleService-Info.plist not found")
-            return nil
-        }
-        
-        // Google's plist uses CLIENT_ID, but sometimes it might be under a different key
-        if let clientID = dict["CLIENT_ID"] as? String {
-            return clientID
-        }
-        
-        // Try alternative key names
-        if let clientID = dict["GIDClientID"] as? String {
-            return clientID
-        }
-        
-        if let clientID = dict["GOOGLE_APP_ID"] as? String {
-            return clientID
-        }
-        
-        print("⚠️ GoogleService-Info.plist found but missing CLIENT_ID key")
-        print("   Available keys: \(dict.allKeys)")
-        return nil
-    }
+
 }

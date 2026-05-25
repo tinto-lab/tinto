@@ -5,7 +5,12 @@ class AuthenticationService {
 
     // MARK: - Google Sign In
 
-    func signInWithGoogle() async throws -> User {
+    struct SignInResult {
+        let user: User
+        let isNewUser: Bool
+    }
+
+    func signInWithGoogle(as userType: User.UserType) async throws -> SignInResult {
         guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
               let rootViewController = windowScene.windows.first?.rootViewController else {
             throw AuthenticationError.failed("No root view controller")
@@ -17,15 +22,16 @@ class AuthenticationService {
             throw AuthenticationError.failed("No ID token from Google")
         }
 
-        let authResponse = try await backendLogin(provider: "google", idToken: idToken)
+        let authResponse = try await backendLogin(provider: "google", idToken: idToken, userType: userType)
         AuthTokenStore.shared.token = authResponse.token
 
-        return User(
+        let user = User(
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
             name: result.user.profile?.name ?? "Google User",
             email: authResponse.email,
-            userType: .customer
+            userType: authResponse.userType
         )
+        return SignInResult(user: user, isNewUser: authResponse.isNewUser)
     }
 
     // MARK: - Sign Out
@@ -41,16 +47,19 @@ class AuthenticationService {
         let token: String
         let userId: String
         let email: String
+        let userType: User.UserType
+        let isNewUser: Bool
     }
 
-    private func backendLogin(provider: String, idToken: String) async throws -> BackendAuthResponse {
+    private func backendLogin(provider: String, idToken: String, userType: User.UserType) async throws -> BackendAuthResponse {
         guard let url = URL(string: "\(Config.baseURL)/auth/login") else {
             throw AuthenticationError.failed("Invalid auth URL")
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["provider": provider, "idToken": idToken])
+        let body: [String: String] = ["provider": provider, "idToken": idToken, "userType": userType.rawValue]
+        request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {

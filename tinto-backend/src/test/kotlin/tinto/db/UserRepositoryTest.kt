@@ -42,7 +42,7 @@ class UserRepositoryTest {
 
     @Test
     fun `findByProviderId returns user when found`() = runTest {
-        val created = repository.upsert("GOOGLE", "google-sub-123", "user@example.com", "Alice")
+        val created = repository.upsert("GOOGLE", "google-sub-123", "user@example.com", "Alice", "CUSTOMER").user
 
         val found = repository.findByProviderId("GOOGLE", "google-sub-123")
 
@@ -52,11 +52,12 @@ class UserRepositoryTest {
         assertEquals("Alice", found.name)
         assertEquals("GOOGLE", found.provider)
         assertEquals("google-sub-123", found.providerId)
+        assertEquals("CUSTOMER", found.userType)
     }
 
     @Test
     fun `findByProviderId returns null when provider does not match`() = runTest {
-        repository.upsert("GOOGLE", "sub-123", "user@example.com", "Alice")
+        repository.upsert("GOOGLE", "sub-123", "user@example.com", "Alice", "CUSTOMER")
 
         val result = repository.findByProviderId("APPLE", "sub-123")
 
@@ -67,37 +68,57 @@ class UserRepositoryTest {
 
     @Test
     fun `upsert creates a new user and returns all fields`() = runTest {
-        val user = repository.upsert("GOOGLE", "sub-abc", "new@example.com", "Bob")
+        val result = repository.upsert("GOOGLE", "sub-abc", "new@example.com", "Bob", "CUSTOMER")
 
-        assertNotNull(user.id)
-        assertEquals("new@example.com", user.email)
-        assertEquals("Bob", user.name)
-        assertEquals("GOOGLE", user.provider)
-        assertEquals("sub-abc", user.providerId)
-        assertNotNull(user.createdAt)
+        assertNotNull(result.user.id)
+        assertEquals("new@example.com", result.user.email)
+        assertEquals("Bob", result.user.name)
+        assertEquals("GOOGLE", result.user.provider)
+        assertEquals("sub-abc", result.user.providerId)
+        assertEquals("CUSTOMER", result.user.userType)
+        assertNotNull(result.user.createdAt)
+        assertEquals(true, result.isNewUser)
+    }
+
+    @Test
+    fun `upsert stores and returns BUSINESS user type`() = runTest {
+        val result = repository.upsert("GOOGLE", "sub-biz", "biz@example.com", "Biz Owner", "BUSINESS")
+
+        assertEquals("BUSINESS", result.user.userType)
+        assertEquals(true, result.isNewUser)
+    }
+
+    @Test
+    fun `upsert updates user type on conflict`() = runTest {
+        repository.upsert("GOOGLE", "sub-switch", "user@example.com", "Eve", "CUSTOMER")
+        val updated = repository.upsert("GOOGLE", "sub-switch", "user@example.com", "Eve", "BUSINESS")
+
+        assertEquals("BUSINESS", updated.user.userType)
+        assertEquals(false, updated.isNewUser)
     }
 
     @Test
     fun `upsert returns same id on subsequent call with same provider and providerId`() = runTest {
-        val first = repository.upsert("APPLE", "apple-sub-999", "a@example.com", "Carol")
-        val second = repository.upsert("APPLE", "apple-sub-999", "a@example.com", "Carol")
+        val first = repository.upsert("APPLE", "apple-sub-999", "a@example.com", "Carol", "CUSTOMER")
+        val second = repository.upsert("APPLE", "apple-sub-999", "a@example.com", "Carol", "CUSTOMER")
 
-        assertEquals(first.id, second.id)
+        assertEquals(first.user.id, second.user.id)
+        assertEquals(false, second.isNewUser)
     }
 
     @Test
     fun `upsert updates email on conflict`() = runTest {
-        repository.upsert("GOOGLE", "sub-xyz", "old@example.com", "Dave")
-        val updated = repository.upsert("GOOGLE", "sub-xyz", "new@example.com", "Dave")
+        repository.upsert("GOOGLE", "sub-xyz", "old@example.com", "Dave", "CUSTOMER")
+        val updated = repository.upsert("GOOGLE", "sub-xyz", "new@example.com", "Dave", "CUSTOMER")
 
-        assertEquals("new@example.com", updated.email)
+        assertEquals("new@example.com", updated.user.email)
     }
 
     @Test
     fun `upsert handles null name`() = runTest {
-        val user = repository.upsert("APPLE", "apple-sub-null", "anon@example.com", null)
+        val result = repository.upsert("APPLE", "apple-sub-null", "anon@example.com", null, "CUSTOMER")
 
-        assertNull(user.name)
-        assertEquals("anon@example.com", user.email)
+        assertNull(result.user.name)
+        assertEquals("anon@example.com", result.user.email)
     }
 }

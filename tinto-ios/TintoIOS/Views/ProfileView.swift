@@ -11,31 +11,31 @@ import GoogleSignInSwift
 
 struct ProfileView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
-    
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var selectedType: User.UserType = .customer
+
     var body: some View {
         NavigationStack {
             if authViewModel.isAuthenticated {
-                // Authenticated Profile View
-                authenticatedProfileView
+                authenticatedView
             } else {
-                // Login View
-                loginProfileView
+                unauthenticatedView
             }
         }
     }
-    
-    // MARK: - Authenticated View
-    
-    private var authenticatedProfileView: some View {
+
+    // MARK: - Authenticated
+
+    private var authenticatedView: some View {
         List {
             if let user = authViewModel.currentUser {
-                Section("User Info") {
+                Section("Account") {
                     LabeledContent("Name", value: user.name)
                     LabeledContent("Email", value: user.email)
-                    LabeledContent("Type", value: user.userType.rawValue)
+                    LabeledContent("Type", value: user.userType.displayName)
                 }
             }
-            
+
             Section {
                 Button("Sign Out", role: .destructive) {
                     authViewModel.signOut()
@@ -44,94 +44,86 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
     }
-    
-    // MARK: - Login View
-    
-    private var loginProfileView: some View {
-        VStack(spacing: 30) {
+
+    // MARK: - Unauthenticated
+
+    private var unauthenticatedView: some View {
+        VStack(spacing: 0) {
             Spacer()
-            
-            // App Logo/Title
-            VStack(spacing: 10) {
+
+            VStack(spacing: 12) {
                 Image(systemName: "cup.and.saucer.fill")
-                    .font(.system(size: 80))
-                    .foregroundStyle(.blue)
-                
-                Text("Welcome to Tinto")
-                    .font(.system(size: 32, weight: .bold))
-                
-                Text("Sign in with Google to save your favorite cafes and access personalized features")
-                    .font(.body)
+                    .font(.system(size: 72))
+                    .foregroundStyle(.brown)
+
+                Text("Tinto")
+                    .font(.system(size: 40, weight: .bold))
+            }
+
+            Spacer()
+
+            VStack(spacing: 20) {
+                Picker("Sign in as", selection: $selectedType) {
+                    Text("Customer").tag(User.UserType.customer)
+                    Text("Business Owner").tag(User.UserType.business)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 40)
+
+                if isGoogleSignInConfigured {
+                    GoogleSignInButton(
+                        scheme: colorScheme == .dark ? .dark : .light,
+                        action: handleGoogleSignIn
+                    )
+                    .frame(height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 40)
+                } else {
+                    Text("Google Sign In not configured")
+                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                }
+
+                if let errorMessage = authViewModel.errorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Color(.systemGray6))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .padding(.horizontal, 40)
+                }
+
+                Text("Don't have an account? Sign up with Google above.")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 40)
             }
-            
-            Spacer()
-            
-            // Google Sign In Button
-            if isGoogleSignInConfigured {
-                GoogleSignInButton(action: handleGoogleSignIn)
-                    .frame(height: 50)
-                    .cornerRadius(8)
-                    .padding(.horizontal, 40)
-            } else {
-                VStack(spacing: 8) {
-                    Text("Google Sign In not configured")
-                        .foregroundStyle(.secondary)
-                        .font(.subheadline)
-                    Text("See GOOGLE_SIGNIN_SETUP.md for instructions")
-                        .foregroundStyle(.tertiary)
-                        .font(.caption)
-                }
-                .padding(.horizontal, 40)
-            }
-            
-            // Error Message
-            if let errorMessage = authViewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .padding()
-                    .background(Color(.systemGray6))
-                    .cornerRadius(8)
-                    .padding(.horizontal, 40)
-            }
-            
-            // Continue without signing in
-            Button {
-                // User can just navigate to other tabs
-            } label: {
-                Text("Browse without signing in")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.bottom, 40)
-            
-            Spacer()
+            .padding(.bottom, 48)
         }
-        .navigationTitle("Profile")
+        .navigationTitle("Sign In")
         .overlay {
             if authViewModel.isLoading {
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
-                
                 ProgressView()
                     .scaleEffect(1.5)
                     .tint(.blue)
             }
         }
     }
-    
+
     // MARK: - Helpers
-    
+
     private var isGoogleSignInConfigured: Bool {
         GIDSignIn.sharedInstance.configuration != nil
     }
-    
+
     private func handleGoogleSignIn() {
         Task {
-            await authViewModel.signInWithGoogle()
+            await authViewModel.signInWithGoogle(as: selectedType)
         }
     }
 }
