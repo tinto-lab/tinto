@@ -47,6 +47,7 @@ TintoIOS/
 │   ├── ProfileView.swift              # Sign-in / account / role switching
 │   ├── ExploreView.swift              # Cafe browsing
 │   ├── CafeDetailView.swift           # Cafe detail
+│   ├── ScanView.swift                 # QR scan + check-in (Customer only)
 │   └── CardView.swift                 # Reusable card component
 ├── ViewModels/
 │   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
@@ -66,6 +67,29 @@ MVVM with Swift's `@Observable` framework. Views inject view models via `@Enviro
 Sign-in is handled in the **Profile tab** via Google Sign-In. On first login the backend creates the account (`isNewUser: true`); subsequent logins return the existing account. The JWT is stored in `AuthTokenStore` and attached to all authenticated requests.
 
 New accounts are created with the `CUSTOMER` role by default.
+
+## QR Check-In (Customer mode)
+
+The **Scan tab** is visible only when the active role is `CUSTOMER`. It opens the camera via VisionKit's `DataScannerViewController` and listens for QR codes.
+
+When a QR code is detected, scanning pauses and a sheet slides up with a **Check In!** button. Tapping it:
+
+1. Verifies the JWT signature using RS256 (RSA-SHA256) against the backend's public key, which is embedded in the app in PKCS#1 format.
+2. POSTs the token to `POST /check-in` with a `Bearer` auth header.
+
+Dismissing the sheet (Cancel or after a successful check-in) resumes scanning.
+
+**Error states shown in the sheet:**
+
+| Source | Error |
+|--------|-------|
+| Client (malformed JWT) | "The QR code does not contain a valid token." |
+| Client (bad signature) | "QR code signature is invalid." |
+| Server | Message from `{ "message": "..." }` response body verbatim (e.g. "QR code has expired", "QR code has already been used") |
+
+Server errors are decoded from the JSON response body and displayed directly — no hardcoded strings for server-side failures.
+
+To generate test QR codes see the backend dev tools section.
 
 ## Role Switching
 

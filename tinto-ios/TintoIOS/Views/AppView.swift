@@ -16,22 +16,19 @@ struct AppView: View {
                 ExploreView(userLocation: nil)
             }
 
-            Tab("Scan", systemImage: "camera.viewfinder") {
-                ScanView()
+            if authViewModel.activeRole == .customer {
+                Tab("Scan", systemImage: "camera.viewfinder") {
+                    ScanView()
+                }
+            } else if authViewModel.activeRole == .business {
+                Tab("QR Code", systemImage: "qrcode") {
+                    QRCodeView()
+                }
             }
 
             Tab("Profile", systemImage: "person.circle") {
                 ProfileView()
             }
-        }
-    }
-}
-
-struct ScanView: View {
-    var body: some View {
-        NavigationStack {
-            Text("Scan View")
-                .navigationTitle("Scan")
         }
     }
 }

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tinto Test QR</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 40px; background: #f5f5f5; }
+    h1 { margin-bottom: 4px; }
+    p { color: #666; margin-bottom: 24px; }
+    #qr { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+    pre { background: #1e1e1e; color: #d4d4d4; padding: 16px; border-radius: 8px; max-width: 600px; overflow-x: auto; font-size: 12px; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <h1>Tinto Check-In QR</h1>
+  <p>Scan this with the Tinto app (Customer mode)</p>
+  <div id="qr"></div>
+  <pre id="token-display"></pre>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script>
+    function base64url(obj) {
+      return btoa(JSON.stringify(obj))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    }
+
+    const header = { alg: "RS256", typ: "JWT" };
+    const now = Math.floor(Date.now() / 1000);
+    const payload = {
+      iss: "tinto",
+      sub: "cafe_abc123",
+      cafeName: "Test Cafe",
+      cafeId: "abc123",
+      iat: now,
+      exp: now + 3600
+    };
+    // Fake signature — not cryptographically valid, just for structural testing
+    const fakeSignature = "fakesig_for_testing_only";
+    const jwt = `${base64url(header)}.${base64url(payload)}.${fakeSignature}`;
+
+    document.getElementById('token-display').textContent =
+      "JWT:\n" + jwt + "\n\nDecoded payload:\n" + JSON.stringify(payload, null, 2);
+
+    QRCode.toCanvas(jwt, { width: 300, margin: 2 }, (err, canvas) => {
+      if (err) { document.getElementById('qr').textContent = 'Error: ' + err; return; }
+      document.getElementById('qr').appendChild(canvas);
+    });
+  </script>
+</body>
+</html>

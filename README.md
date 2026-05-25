@@ -85,10 +85,24 @@ Add a role to the user's account (Bearer token required, own account only).
 
 #### Vendor endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/vendors?q=cafes&name=<query>` | Search vendors by type and name |
-| `GET` | `/vendors/cafes` | List all cafes |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/vendors` | — | List all vendors, optionally filtered by `?name=<query>` |
+| `GET` | `/vendors/cafes` | — | List all vendors |
+| `GET` | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
+| `POST` | `/vendors/cafes` | Bearer | Create a new vendor |
+| `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor |
+
+`GET /vendors/mine` and `GET /vendors/{id}/qr-token` require a `BUSINESS` role. The QR token is an RS256-signed JWT (10 min expiry) containing `cafeId` and `cafeName` claims, suitable for rendering as a QR code.
+
+```json
+// GET /vendors/{id}/qr-token — Response 200
+{ "token": "eyJ..." }
+
+// GET /vendors/{id}/qr-token — Error responses
+// 404 — vendor not found
+// 403 — authenticated user does not own the vendor
+```
 
 ### Tests
 
@@ -144,3 +158,39 @@ MVVM with Swift's `@Observable` framework. Views inject view models via `@Enviro
 ### Role Switching
 
 Users can hold multiple roles (`CUSTOMER`, `BUSINESS`). The Profile tab shows a `Customer | Owner` segmented picker. Switching between roles the user already holds is instant and local (stored in `UserDefaults`). Tapping a role not yet held shows a confirmation sheet; on confirm the role is added via the backend and the app switches to it. Roles are never removed through the app.
+
+### QR Check-In (Customer mode)
+
+The Scan tab is only visible in Customer mode. It opens the device camera and scans for QR codes containing signed JWTs. When a code is detected, a "Check In!" sheet appears. The app verifies the RS256 signature against the backend's public key before sending the token to `POST /check-in`.
+
+Check-in errors (expired token, duplicate scan, wrong issuer, etc.) are returned as structured JSON and displayed verbatim in the sheet.
+
+To generate a signed test QR code without a device:
+
+```bash
+cd tinto-backend
+./gradlew :scripts:generateQR -q
+open qr-checkin.png
+```
+
+### QR Code Display (Business mode)
+
+The QR Code tab is only visible in Business mode. It fetches the authenticated user's owned venues from `GET /vendors/mine`, lets them select one from a dropdown, then requests a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code. The token refreshes automatically every 10 minutes before it expires.
+
+#### `POST /check-in`
+
+Validates a signed QR JWT and records a check-in (Bearer token required, Customer role).
+
+```json
+// Request
+{ "qrToken": "eyJ..." }
+
+// Response 200
+{ "cafeId": "cafe_abc123", "checkedInAt": "2025-12-07T10:00:00Z" }
+
+// Error responses
+{ "message": "QR code has expired" }           // 400
+{ "message": "QR code signature is invalid" }  // 400
+{ "message": "QR code was not issued by Tinto" } // 400
+{ "message": "QR code has already been used" } // 409
+```

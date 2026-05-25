@@ -1,0 +1,270 @@
+//
+//  ScanView.swift
+//  TintoIOS
+//
+//  Created by Wei Wang on 07.12.25.
+//
+
+import SwiftUI
+import Vision
+import VisionKit
+
+// MARK: - Scanner wrapper
+
+struct DetectedToken: Identifiable {
+    let id = UUID()
+    let value: String
+}
+
+struct DataScannerRepresentable: UIViewControllerRepresentable {
+    @Binding var detectedToken: DetectedToken?
+    var isActive: Bool
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(
+            recognizedDataTypes: [.barcode(symbologies: [.qr])],
+            qualityLevel: .balanced,
+            recognizesMultipleItems: false,
+            isHighlightingEnabled: true
+        )
+        scanner.delegate = context.coordinator
+        return scanner
+    }
+
+    func updateUIViewController(_ uiViewController: DataScannerViewController, context: Context) {
+        if isActive && detectedToken == nil {
+            try? uiViewController.startScanning()
+        } else {
+            uiViewController.stopScanning()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(detectedToken: $detectedToken)
+    }
+
+    class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        @Binding var detectedToken: DetectedToken?
+
+        init(detectedToken: Binding<DetectedToken?>) {
+            _detectedToken = detectedToken
+        }
+
+        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            if let barcode = addedItems.compactMap({ if case .barcode(let b) = $0 { return b } else { return nil } }).first,
+               let payload = barcode.payloadStringValue {
+                detectedToken = DetectedToken(value: payload)
+            }
+        }
+    }
+}
+
+// MARK: - Check-in sheet
+
+struct CheckInSheetView: View {
+    let token: DetectedToken
+    let onCheckIn: () async throws -> Void
+    let onCancel: () -> Void
+
+    @State private var isCheckingIn = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "checkmark.seal")
+                .font(.system(size: 56))
+                .foregroundStyle(.green)
+
+            VStack(spacing: 8) {
+                Text("Ready to Check In?")
+                    .font(.title2.bold())
+                Text("QR code detected")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let error = errorMessage {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            }
+
+            VStack(spacing: 12) {
+                Button {
+                    Task {
+                        isCheckingIn = true
+                        errorMessage = nil
+                        do {
+                            try await onCheckIn()
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
+                        isCheckingIn = false
+                    }
+                } label: {
+                    Group {
+                        if isCheckingIn {
+                            ProgressView()
+                                .tint(.white)
+                        } else {
+                            Text("Check In!")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isCheckingIn)
+
+                Button("Cancel", role: .cancel) {
+                    onCancel()
+                }
+                .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal)
+        }
+        .padding(.vertical, 32)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+// MARK: - Errors
+
+enum CheckInError: LocalizedError {
+    case invalidToken
+    case invalidSignature
+    case server(String)
+    case failed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidToken: return "The QR code does not contain a valid token."
+        case .invalidSignature: return "QR code signature is invalid."
+        case .server(let message): return message
+        case .failed: return "Check-in failed. Please try again."
+        }
+    }
+}
+
+// MARK: - Main view
+
+struct ScanView: View {
+    @State private var detectedToken: DetectedToken?
+    @State private var isActive = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if DataScannerViewController.isSupported {
+                    DataScannerRepresentable(detectedToken: $detectedToken, isActive: isActive)
+                        .ignoresSafeArea()
+                        .onAppear { isActive = true }
+                        .onDisappear { isActive = false }
+                } else {
+                    ContentUnavailableView(
+                        "Scanner Not Available",
+                        systemImage: "camera.viewfinder",
+                        description: Text("QR scanning is not supported on this device.")
+                    )
+                }
+            }
+            .navigationTitle("Scan")
+            .sheet(item: $detectedToken) { token in
+                CheckInSheetView(
+                    token: token,
+                    onCheckIn: {
+                        _ = try verifyAndDecodeJWT(token.value)
+                        try await postCheckIn(token: token.value)
+                        detectedToken = nil
+                    },
+                    onCancel: {
+                        detectedToken = nil
+                    }
+                )
+            }
+        }
+    }
+
+    // MARK: - JWT helpers
+
+    private func verifyAndDecodeJWT(_ jwt: String) throws -> [String: Any] {
+        let parts = jwt.split(separator: ".")
+        guard parts.count == 3 else { throw CheckInError.invalidToken }
+
+        // Decode payload
+        var payloadB64 = String(parts[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while payloadB64.count % 4 != 0 { payloadB64 += "=" }
+        guard let payloadData = Data(base64Encoded: payloadB64),
+              let json = try? JSONSerialization.jsonObject(with: payloadData) as? [String: Any]
+        else { throw CheckInError.invalidToken }
+
+        // Decode signature
+        var sigB64 = String(parts[2])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while sigB64.count % 4 != 0 { sigB64 += "=" }
+        guard let signatureData = Data(base64Encoded: sigB64) else { throw CheckInError.invalidToken }
+
+        // Verify RS256 signature over "header.payload"
+        guard let signedData = "\(parts[0]).\(parts[1])".data(using: .utf8) else { throw CheckInError.invalidToken }
+        let publicKey = try loadPublicKey()
+        var cfError: Unmanaged<CFError>?
+        guard SecKeyVerifySignature(publicKey, .rsaSignatureMessagePKCS1v15SHA256,
+                                    signedData as CFData, signatureData as CFData, &cfError)
+        else { throw CheckInError.invalidSignature }
+
+        return json
+    }
+
+    private func loadPublicKey() throws -> SecKey {
+        // PKCS#1 RSA public key (BEGIN RSA PUBLIC KEY) — no header stripping needed
+        let pem = """
+            MIIBCgKCAQEAzVzkgAkc9RjSHYnV8Tbxw1ErDwwb6M33H/QulcjMIoakTZYdOcvN\
+            GDSsG/Lf7YNjb0aLVOyQ5rRYUpTZFvCanNKDaZNxbA36U13JPu8C+WgGG/OHwedW\
+            heXrbu+e5BwZNm3kIEBDREQI4mLh15e89UUZdKANkHF/OZEYIKAGAK4DySVQX5zj\
+            fsPZlId3hiJ9ncXURxkB5f4YIkuGR2KUPfLe3jBrTW0WzEPA7UfB4eYrVj2zHLMY\
+            pwhf0tqT++tASU8SoY/KO87oTF8HO0zYTMh0wyYSGU3mqb4Y+yV+Mz7E1qvfMkRQ\
+            DUAuKFha0RqLIgE0o/0jz0ZptQu/wwdRwwIDAQAB
+            """
+        guard let keyData = Data(base64Encoded: pem, options: .ignoreUnknownCharacters) else {
+            throw CheckInError.invalidToken
+        }
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
+            kSecAttrKeySizeInBits as String: 2048
+        ]
+        var cfError: Unmanaged<CFError>?
+        guard let key = SecKeyCreateWithData(keyData as CFData, attributes as CFDictionary, &cfError) else {
+            throw CheckInError.invalidToken
+        }
+        return key
+    }
+
+    private func postCheckIn(token: String) async throws {
+        guard let url = URL(string: "\(Config.baseURL)/check-in") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let authToken = AuthTokenStore.shared.token {
+            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = try JSONEncoder().encode(["qrToken": token])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            let message = (try? JSONDecoder().decode([String: String].self, from: data))?["message"]
+                ?? "Check-in failed. Please try again."
+            throw CheckInError.server(message)
+        }
+    }
+}
+
+#Preview {
+    ScanView()
+}
