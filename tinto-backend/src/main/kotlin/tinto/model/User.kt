@@ -9,6 +9,6 @@ data class User(
     val name: String?,
     val provider: String,
     val providerId: String,
-    val userType: String,
+    val userTypes: List<String>,
     val createdAt: OffsetDateTime,
 )

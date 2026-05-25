@@ -4,7 +4,7 @@ struct User: Codable {
     let id: UUID
     let name: String
     let email: String
-    let userType: UserType
+    let userTypes: [UserType]
 
     enum UserType: String, Codable {
         case business = "BUSINESS"
@@ -20,6 +20,6 @@ struct User: Codable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, email
-        case userType = "userType"
+        case userTypes = "userTypes"
     }
 }

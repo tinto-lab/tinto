@@ -15,44 +15,94 @@ class UserRepository {
     @Inject
     lateinit var client: Pool
 
-    suspend fun findByProviderId(provider: String, providerId: String): User? {
+    suspend fun getRoles(userId: java.util.UUID): List<String> {
         val rows = client.preparedQuery(
-            "SELECT id, email, name, provider, provider_id, user_type, created_at FROM users WHERE provider = $1 AND provider_id = $2"
-        ).execute(Tuple.of(provider, providerId)).awaitSuspending()
-        return rows.firstOrNull()?.let { row ->
-            User(
-                id = row.getUUID("id"),
-                email = row.getString("email"),
-                name = row.getString("name"),
-                provider = row.getString("provider"),
-                providerId = row.getString("provider_id"),
-                userType = row.getString("user_type"),
-                createdAt = row.getOffsetDateTime("created_at"),
-            )
-        }
+            "SELECT role FROM user_roles WHERE user_id = $1"
+        ).execute(Tuple.of(userId)).awaitSuspending()
+        return rows.map { it.getString("role") }
     }
 
-    suspend fun upsert(provider: String, providerId: String, email: String, name: String?, userType: String): UpsertResult {
+    suspend fun findByProviderId(provider: String, providerId: String): User? {
+        val rows = client.preparedQuery(
+            "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE provider = $1 AND provider_id = $2"
+        ).execute(Tuple.of(provider, providerId)).awaitSuspending()
+        val row = rows.firstOrNull() ?: return null
+        val userId = row.getUUID("id")
+        return User(
+            id = userId,
+            email = row.getString("email"),
+            name = row.getString("name"),
+            provider = row.getString("provider"),
+            providerId = row.getString("provider_id"),
+            userTypes = getRoles(userId),
+            createdAt = row.getOffsetDateTime("created_at"),
+        )
+    }
+
+    suspend fun findById(id: java.util.UUID): User? {
+        val rows = client.preparedQuery(
+            "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE id = $1"
+        ).execute(Tuple.of(id)).awaitSuspending()
+        val row = rows.firstOrNull() ?: return null
+        return User(
+            id = row.getUUID("id"),
+            email = row.getString("email"),
+            name = row.getString("name"),
+            provider = row.getString("provider"),
+            providerId = row.getString("provider_id"),
+            userTypes = getRoles(id),
+            createdAt = row.getOffsetDateTime("created_at"),
+        )
+    }
+
+    suspend fun upsert(provider: String, providerId: String, email: String, name: String?): UpsertResult {
         val rows = client.preparedQuery(
             """
-            INSERT INTO users (email, name, provider, provider_id, user_type)
-            VALUES ($1, $2, $3, $4, $5)
-            ON CONFLICT (provider, provider_id) DO UPDATE SET email = EXCLUDED.email, user_type = EXCLUDED.user_type
-            RETURNING id, email, name, provider, provider_id, user_type, created_at, (xmax = 0) AS is_new_user
+            INSERT INTO users (email, name, provider, provider_id)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (provider, provider_id) DO UPDATE SET email = EXCLUDED.email
+            RETURNING id, email, name, provider, provider_id, created_at, (xmax = 0) AS is_new_user
             """.trimIndent()
-        ).execute(Tuple.of(email, name, provider, providerId, userType)).awaitSuspending()
+        ).execute(Tuple.of(email, name, provider, providerId)).awaitSuspending()
         val row = rows.first()
+        val userId = row.getUUID("id")
+        val isNewUser = row.getBoolean("is_new_user")
+
+        if (isNewUser) {
+            client.preparedQuery(
+                "INSERT INTO user_roles (user_id, role) VALUES ($1, 'CUSTOMER')"
+            ).execute(Tuple.of(userId)).awaitSuspending()
+        }
+
         return UpsertResult(
             user = User(
-                id = row.getUUID("id"),
+                id = userId,
                 email = row.getString("email"),
                 name = row.getString("name"),
                 provider = row.getString("provider"),
                 providerId = row.getString("provider_id"),
-                userType = row.getString("user_type"),
+                userTypes = getRoles(userId),
                 createdAt = row.getOffsetDateTime("created_at"),
             ),
-            isNewUser = row.getBoolean("is_new_user"),
+            isNewUser = isNewUser,
         )
+    }
+
+    suspend fun addRole(userId: java.util.UUID, role: String) {
+        client.preparedQuery(
+            "INSERT INTO user_roles (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING"
+        ).execute(Tuple.of(userId, role)).awaitSuspending()
+    }
+
+    suspend fun removeRole(userId: java.util.UUID, role: String): Boolean {
+        val rows = client.preparedQuery(
+            """
+            DELETE FROM user_roles
+            WHERE user_id = $1 AND role = $2
+              AND (SELECT COUNT(*) FROM user_roles WHERE user_id = $1) > 1
+            RETURNING user_id
+            """.trimIndent()
+        ).execute(Tuple.of(userId, role)).awaitSuspending()
+        return rows.rowCount() > 0
     }
 }

@@ -49,26 +49,51 @@ Quarkus Dev Services automatically starts a `postgres:18-alpine` container on th
 
 **`POST /auth/login`**
 
-Exchange a Google or Apple ID token for a Tinto JWT.
+Exchange a Google or Apple ID token for a Tinto JWT. New accounts default to the `CUSTOMER` role.
 
 ```json
 // Request
-{ "provider": "GOOGLE", "idToken": "eyJ...", "userType": "CUSTOMER" }
+{ "provider": "GOOGLE", "idToken": "eyJ..." }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userType": "CUSTOMER", "isNewUser": true }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userTypes": ["CUSTOMER"], "isNewUser": true }
 ```
 
-`userType` is `"CUSTOMER"` or `"BUSINESS"` — always overwritten on login so users can switch roles. `isNewUser` is `true` when the account was just created, `false` on subsequent logins.
+`userTypes` lists all roles the account currently holds. `isNewUser` is `true` when the account was just created, `false` on subsequent logins.
 
 > **Apple note:** Apple only sends `name` on the first login. Pass it as an extra field on registration:
-> `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice", "userType": "CUSTOMER" }`
+> `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }`
 
 Use the returned `token` as a Bearer token on all subsequent requests.
 
-### Vendors
+### User Roles
 
-All vendor endpoints require `Authorization: Bearer <token>`.
+All role endpoints require `Authorization: Bearer <token>`. Users can only modify their own roles (JWT subject must match `{userId}`).
+
+**`POST /users/{userId}/roles`**
+
+Add a role to the user's account.
+
+```json
+// Request
+{ "role": "BUSINESS" }
+
+// Response
+{ "id": "uuid", "name": "Alice", "email": "alice@example.com", "userTypes": ["CUSTOMER", "BUSINESS"] }
+```
+
+Valid roles: `CUSTOMER`, `BUSINESS`.
+
+**`DELETE /users/{userId}/roles/{role}`**
+
+Remove a role from the user's account. Returns `400` if it would leave the account with no roles.
+
+```json
+// Response
+{ "id": "uuid", "name": "Alice", "email": "alice@example.com", "userTypes": ["CUSTOMER"] }
+```
+
+### Vendors
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -99,4 +124,5 @@ Migrations live in `src/main/resources/db/migration/`. Flyway applies them at st
 
 | Table | Description |
 |-------|-------------|
-| `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). Stores `user_type` (`CUSTOMER` or `BUSINESS`). |
+| `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |
+| `user_roles` | Join table linking users to their roles (`CUSTOMER`, `BUSINESS`). A user always has at least one role; new accounts are seeded with `CUSTOMER`. |

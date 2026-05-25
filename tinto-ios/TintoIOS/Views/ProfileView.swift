@@ -12,7 +12,8 @@ import GoogleSignInSwift
 struct ProfileView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @Environment(\.colorScheme) private var colorScheme
-    @State private var selectedType: User.UserType = .customer
+    @State private var profileViewModel = ProfileViewModel()
+    @State private var roleToConfirm: User.UserType?
 
     var body: some View {
         NavigationStack {
@@ -29,10 +30,35 @@ struct ProfileView: View {
     private var authenticatedView: some View {
         List {
             if let user = authViewModel.currentUser {
+                Section("Mode") {
+                    let types = user.userTypes
+                    Picker("Mode", selection: Binding(
+                        get: { authViewModel.activeRole ?? .customer },
+                        set: { selected in
+                            if types.contains(selected) {
+                                authViewModel.setActiveRole(selected)
+                            } else {
+                                roleToConfirm = selected
+                            }
+                        }
+                    )) {
+                        Text("Customer").tag(User.UserType.customer)
+                        Text("Owner").tag(User.UserType.business)
+                    }
+                    .pickerStyle(.segmented)
+
+                    if profileViewModel.isLoading { ProgressView() }
+
+                    if let roleError = profileViewModel.error {
+                        Text(roleError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+
                 Section("Account") {
                     LabeledContent("Name", value: user.name)
                     LabeledContent("Email", value: user.email)
-                    LabeledContent("Type", value: user.userType.displayName)
                 }
             }
 
@@ -43,6 +69,26 @@ struct ProfileView: View {
             }
         }
         .navigationTitle("Profile")
+        .confirmationDialog(
+            "Add \(roleToConfirm?.displayName ?? "") role?",
+            isPresented: Binding(
+                get: { roleToConfirm != nil },
+                set: { if !$0 { roleToConfirm = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let role = roleToConfirm {
+                Button("Add \(role.displayName)") {
+                    roleToConfirm = nil
+                    Task { await profileViewModel.addRole(role, authViewModel: authViewModel) }
+                }
+            }
+            Button("Cancel", role: .cancel) { roleToConfirm = nil }
+        } message: {
+            if let role = roleToConfirm {
+                Text("You'll be able to use Tinto as a \(role.displayName).")
+            }
+        }
     }
 
     // MARK: - Unauthenticated
@@ -63,13 +109,6 @@ struct ProfileView: View {
             Spacer()
 
             VStack(spacing: 20) {
-                Picker("Sign in as", selection: $selectedType) {
-                    Text("Customer").tag(User.UserType.customer)
-                    Text("Business Owner").tag(User.UserType.business)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 40)
-
                 if isGoogleSignInConfigured {
                     GoogleSignInButton(
                         scheme: colorScheme == .dark ? .dark : .light,
@@ -123,7 +162,7 @@ struct ProfileView: View {
 
     private func handleGoogleSignIn() {
         Task {
-            await authViewModel.signInWithGoogle(as: selectedType)
+            await authViewModel.signInWithGoogle()
         }
     }
 }
@@ -135,40 +174,28 @@ struct ProfileView: View {
         .environment(AuthenticationViewModel())
 }
 
-#Preview("Authenticated - Customer") {
+#Preview("Authenticated - Customer active") {
     let viewModel = AuthenticationViewModel()
     viewModel.currentUser = User(
         id: UUID(),
         name: "John Doe",
         email: "john.doe@example.com",
-        userType: .customer
+        userTypes: [.customer]
     )
+    viewModel.activeRole = .customer
     return ProfileView()
         .environment(viewModel)
 }
 
-#Preview("Authenticated - Business") {
+#Preview("Authenticated - Both roles, Business active") {
     let viewModel = AuthenticationViewModel()
     viewModel.currentUser = User(
         id: UUID(),
         name: "Coffee Shop Owner",
         email: "owner@coffeeshop.com",
-        userType: .business
+        userTypes: [.customer, .business]
     )
-    return ProfileView()
-        .environment(viewModel)
-}
-
-#Preview("Loading State") {
-    let viewModel = AuthenticationViewModel()
-    viewModel.isLoading = true
-    return ProfileView()
-        .environment(viewModel)
-}
-
-#Preview("Error State") {
-    let viewModel = AuthenticationViewModel()
-    viewModel.errorMessage = "Failed to sign in. Please check your internet connection and try again."
+    viewModel.activeRole = .business
     return ProfileView()
         .environment(viewModel)
 }

@@ -44,14 +44,14 @@ TintoIOS/
 ├── Config.swift                       # Base URL config
 ├── Views/
 │   ├── AppView.swift                  # Root tab view
-│   ├── ProfileView.swift              # Sign-in / sign-up / account
+│   ├── ProfileView.swift              # Sign-in / account / role switching
 │   ├── ExploreView.swift              # Cafe browsing
 │   ├── CafeDetailView.swift           # Cafe detail
 │   └── CardView.swift                 # Reusable card component
 ├── ViewModels/
-│   ├── AuthenticationViewModel.swift  # Auth state (@Observable)
+│   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
 │   ├── ExploreViewModel.swift         # Cafe list state
-│   └── ProfileViewModel.swift        # Profile state
+│   └── ProfileViewModel.swift        # Role management (add role)
 └── Models/
     ├── User.swift
     └── Cafe.swift
@@ -63,4 +63,14 @@ MVVM with Swift's `@Observable` framework. Views inject view models via `@Enviro
 
 ## Authentication
 
-Sign-in and sign-up are both handled in the **Profile tab** via Google Sign-In. On first login the backend creates the account (`isNewUser: true`); subsequent logins return the existing account. The JWT is stored in `AuthTokenStore` and attached to all authenticated requests.
+Sign-in is handled in the **Profile tab** via Google Sign-In. On first login the backend creates the account (`isNewUser: true`); subsequent logins return the existing account. The JWT is stored in `AuthTokenStore` and attached to all authenticated requests.
+
+New accounts are created with the `CUSTOMER` role by default.
+
+## Role Switching
+
+A user can hold multiple roles (`CUSTOMER`, `BUSINESS`). The Profile tab shows a segmented picker (`Customer | Owner`) that controls the **active role** — which mode the app runs in. Switching the active role is a local, instant state change stored in `UserDefaults`; no API call is made.
+
+If the user taps a role they don't yet have, a confirmation sheet appears. On confirmation, the role is added to their account via `POST /users/{userId}/roles`, and the app switches to that role. Roles are never removed through this interface.
+
+`AuthenticationViewModel` holds both `currentUser` (all roles from the backend) and `activeRole` (the locally selected role).

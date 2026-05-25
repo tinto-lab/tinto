@@ -8,12 +8,12 @@ import org.eclipse.microprofile.config.inject.ConfigProperty
 import tinto.db.UserRepository
 import java.time.Duration
 
-data class LoginRequest(val provider: String, val idToken: String, val name: String? = null, val userType: String = "CUSTOMER")
+data class LoginRequest(val provider: String, val idToken: String, val name: String? = null)
 data class AuthResponse(
     val token: String,
     val userId: String,
     val email: String,
-    val userType: String,
+    val userTypes: List<String>,
     @get:JsonProperty("isNewUser") val isNewUser: Boolean,
 )
 
@@ -32,7 +32,6 @@ class AuthService {
     suspend fun login(request: LoginRequest): AuthResponse {
         val claims = tokenVerifier.verify(request.provider, request.idToken)
 
-        // Apple only sends name on the first login; fallback to frontend-supplied name
         val resolvedName = claims.name ?: request.name
 
         val result = userRepository.upsert(
@@ -40,7 +39,6 @@ class AuthService {
             providerId = claims.sub,
             email = claims.email,
             name = resolvedName,
-            userType = request.userType.uppercase(),
         )
 
         val token = Jwt.issuer(issuer)
@@ -53,7 +51,7 @@ class AuthService {
             token = token,
             userId = result.user.id.toString(),
             email = result.user.email,
-            userType = result.user.userType,
+            userTypes = result.user.userTypes,
             isNewUser = result.isNewUser,
         )
     }

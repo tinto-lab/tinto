@@ -53,38 +53,42 @@ Quarkus Dev Services automatically starts a `postgres:18-alpine` container. Flyw
 
 #### `POST /auth/login`
 
-Exchange a Google or Apple ID token for a Tinto JWT.
+Exchange a Google or Apple ID token for a Tinto JWT. New accounts are created with the `CUSTOMER` role.
 
 ```json
 // Request
-{ "provider": "GOOGLE", "idToken": "eyJ...", "userType": "CUSTOMER" }
+{ "provider": "GOOGLE", "idToken": "eyJ..." }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userType": "CUSTOMER", "isNewUser": true }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userTypes": ["CUSTOMER"], "isNewUser": true }
 ```
 
-`userType` is `"CUSTOMER"` or `"BUSINESS"`. `isNewUser` is `true` when the account was just created, `false` on subsequent logins.
+`userTypes` lists all roles the account holds. `isNewUser` is `true` on first login.
 
-Apple only sends `name` on first login — pass it as an extra field on registration:
+Apple only sends `name` on first login — pass it as an extra field:
 
 ```json
-{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice", "userType": "CUSTOMER" }
+{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }
 ```
 
-#### Vendor endpoints (Bearer token required)
+#### `POST /users/{userId}/roles`
+
+Add a role to the user's account (Bearer token required, own account only).
+
+```json
+// Request
+{ "role": "BUSINESS" }
+
+// Response
+{ "id": "uuid", "name": "Alice", "email": "alice@example.com", "userTypes": ["CUSTOMER", "BUSINESS"] }
+```
+
+#### Vendor endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/vendors?q=cafes&name=<query>` | Search vendors by type and name |
 | `GET` | `/vendors/cafes` | List all cafes |
-
-### Dev JWT
-
-To test authenticated endpoints locally without going through Google/Apple:
-
-```bash
-./gradlew generateToken
-```
 
 ### Tests
 
@@ -137,23 +141,6 @@ static let baseURL = "http://<your-host>:8080"
 
 MVVM with Swift's `@Observable` framework. Views inject view models via `@Environment`. All async work uses Swift concurrency (`async/await`).
 
-```
-TintoIOS/
-├── TintoIOSApp.swift                  # App entry point
-├── AuthenticationService.swift        # Google Sign-In + backend auth
-├── AuthTokenStore.swift               # JWT storage
-├── Config.swift                       # Base URL config
-├── Views/
-│   ├── AppView.swift                  # Root tab view
-│   ├── ProfileView.swift              # Sign-in / sign-up / account
-│   ├── ExploreView.swift              # Cafe browsing
-│   ├── CafeDetailView.swift           # Cafe detail
-│   └── CardView.swift                 # Reusable card component
-├── ViewModels/
-│   ├── AuthenticationViewModel.swift  # Auth state (@Observable)
-│   ├── ExploreViewModel.swift         # Cafe list state
-│   └── ProfileViewModel.swift        # Profile state
-└── Models/
-    ├── User.swift
-    └── Cafe.swift
-```
+### Role Switching
+
+Users can hold multiple roles (`CUSTOMER`, `BUSINESS`). The Profile tab shows a `Customer | Owner` segmented picker. Switching between roles the user already holds is instant and local (stored in `UserDefaults`). Tapping a role not yet held shows a confirmation sheet; on confirm the role is added via the backend and the app switches to it. Roles are never removed through the app.

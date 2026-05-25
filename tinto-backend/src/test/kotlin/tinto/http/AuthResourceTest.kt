@@ -9,7 +9,7 @@ import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
 import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
-import org.hamcrest.CoreMatchers.equalTo
+import org.hamcrest.CoreMatchers.hasItem
 import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -31,7 +31,7 @@ class AuthResourceTest {
     @BeforeEach
     fun cleanUp() {
         runBlocking {
-            client.query("TRUNCATE TABLE users").execute().awaitSuspending()
+            client.query("TRUNCATE TABLE users CASCADE").execute().awaitSuspending()
         }
     }
 
@@ -49,44 +49,34 @@ class AuthResourceTest {
     fun `POST auth login with Google token returns JWT and user info`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"CUSTOMER"}""")
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
             .body("token", notNullValue())
             .body("userId", notNullValue())
-            .body("email", equalTo("google@example.com"))
-            .body("userType", equalTo("CUSTOMER"))
-    }
-
-    @Test
-    fun `POST auth login with userType BUSINESS returns BUSINESS in response`() {
-        given()
-            .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"BUSINESS"}""")
-            .`when`().post("/auth/login")
-            .then()
-            .statusCode(200)
-            .body("userType", equalTo("BUSINESS"))
+            .body("email", org.hamcrest.CoreMatchers.equalTo("google@example.com"))
+            .body("userTypes", hasItem("CUSTOMER"))
     }
 
     @Test
     fun `POST auth login with Apple token returns JWT and user info`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"APPLE","idToken":"valid-apple-token","name":"Apple User","userType":"CUSTOMER"}""")
+            .body("""{"provider":"APPLE","idToken":"valid-apple-token","name":"Apple User"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
             .body("token", notNullValue())
-            .body("email", equalTo("apple@example.com"))
+            .body("email", org.hamcrest.CoreMatchers.equalTo("apple@example.com"))
+            .body("userTypes", hasItem("CUSTOMER"))
     }
 
     @Test
     fun `POST auth login twice with same credentials returns same userId`() {
         val firstUserId = given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"CUSTOMER"}""")
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
@@ -94,7 +84,7 @@ class AuthResourceTest {
 
         val secondUserId = given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"valid-google-token","userType":"CUSTOMER"}""")
+            .body("""{"provider":"GOOGLE","idToken":"valid-google-token"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)
@@ -107,7 +97,7 @@ class AuthResourceTest {
     fun `POST auth login with blank provider returns 400`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"","idToken":"valid-google-token","userType":"CUSTOMER"}""")
+            .body("""{"provider":"","idToken":"valid-google-token"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(400)
@@ -117,7 +107,7 @@ class AuthResourceTest {
     fun `POST auth login with blank idToken returns 400`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"GOOGLE","idToken":"","userType":"CUSTOMER"}""")
+            .body("""{"provider":"GOOGLE","idToken":""}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(400)
