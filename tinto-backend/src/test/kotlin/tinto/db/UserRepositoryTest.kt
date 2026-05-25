@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
+import tinto.model.Role
 import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
 
@@ -112,7 +113,7 @@ class UserRepositoryTest {
     fun `addRole adds a new role to the user`() = runTest {
         val user = repository.upsert("GOOGLE", "sub-role", "r@example.com", "Eve").user
 
-        repository.addRole(user.id, "BUSINESS")
+        repository.addRole(user.id, Role.BUSINESS)
         val roles = repository.getRoles(user.id)
 
         assertTrue(roles.containsAll(listOf("CUSTOMER", "BUSINESS")))
@@ -123,8 +124,8 @@ class UserRepositoryTest {
     fun `addRole is idempotent when role already exists`() = runTest {
         val user = repository.upsert("GOOGLE", "sub-idem", "i@example.com", "Frank").user
 
-        repository.addRole(user.id, "CUSTOMER")
-        repository.addRole(user.id, "CUSTOMER")
+        repository.addRole(user.id, Role.CUSTOMER)
+        repository.addRole(user.id, Role.CUSTOMER)
         val roles = repository.getRoles(user.id)
 
         assertEquals(1, roles.size)
@@ -133,9 +134,9 @@ class UserRepositoryTest {
     @Test
     fun `removeRole removes an existing role when multiple roles exist`() = runTest {
         val user = repository.upsert("GOOGLE", "sub-rem", "rem@example.com", "Grace").user
-        repository.addRole(user.id, "BUSINESS")
+        repository.addRole(user.id, Role.BUSINESS)
 
-        val removed = repository.removeRole(user.id, "CUSTOMER")
+        val removed = repository.removeRole(user.id, Role.CUSTOMER)
 
         assertTrue(removed)
         assertEquals(listOf("BUSINESS"), repository.getRoles(user.id))
@@ -145,7 +146,7 @@ class UserRepositoryTest {
     fun `removeRole returns false and does not delete when it is the only role`() = runTest {
         val user = repository.upsert("GOOGLE", "sub-last", "last@example.com", "Hank").user
 
-        val removed = repository.removeRole(user.id, "CUSTOMER")
+        val removed = repository.removeRole(user.id, Role.CUSTOMER)
 
         assertFalse(removed)
         assertEquals(listOf("CUSTOMER"), repository.getRoles(user.id))

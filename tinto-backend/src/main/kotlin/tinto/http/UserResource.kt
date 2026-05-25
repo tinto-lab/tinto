@@ -15,6 +15,7 @@ import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.SecurityContext
 import tinto.db.UserRepository
+import tinto.model.Role
 import java.util.UUID
 
 data class RoleRequest(val role: String)
@@ -37,7 +38,8 @@ class UserResource {
         @Context sc: SecurityContext,
     ): UserResponse {
         if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
-        userRepository.addRole(userId, request.role.uppercase())
+        val role = runCatching { Role.valueOf(request.role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: ${request.role}") }
+        userRepository.addRole(userId, role)
         val user = userRepository.findById(userId) ?: throw NotFoundException()
         return UserResponse(user.id, user.name, user.email, user.userTypes)
     }
@@ -51,7 +53,8 @@ class UserResource {
         @Context sc: SecurityContext,
     ): UserResponse {
         if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
-        val removed = userRepository.removeRole(userId, role.uppercase())
+        val parsedRole = runCatching { Role.valueOf(role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: $role") }
+        val removed = userRepository.removeRole(userId, parsedRole)
         if (!removed) throw BadRequestException("Cannot remove the only role")
         val user = userRepository.findById(userId) ?: throw NotFoundException()
         return UserResponse(user.id, user.name, user.email, user.userTypes)

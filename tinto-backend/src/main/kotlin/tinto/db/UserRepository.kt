@@ -5,6 +5,7 @@ import io.vertx.mutiny.sqlclient.Pool
 import io.vertx.mutiny.sqlclient.Tuple
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.inject.Inject
+import tinto.model.Role
 import tinto.model.User
 
 data class UpsertResult(val user: User, val isNewUser: Boolean)
@@ -26,6 +27,23 @@ class UserRepository {
         val rows = client.preparedQuery(
             "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE provider = $1 AND provider_id = $2"
         ).execute(Tuple.of(provider, providerId)).awaitSuspending()
+        val row = rows.firstOrNull() ?: return null
+        val userId = row.getUUID("id")
+        return User(
+            id = userId,
+            email = row.getString("email"),
+            name = row.getString("name"),
+            provider = row.getString("provider"),
+            providerId = row.getString("provider_id"),
+            userTypes = getRoles(userId),
+            createdAt = row.getOffsetDateTime("created_at"),
+        )
+    }
+
+    suspend fun findByEmail(email: String): User? {
+        val rows = client.preparedQuery(
+            "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE email = $1 LIMIT 1"
+        ).execute(Tuple.of(email)).awaitSuspending()
         val row = rows.firstOrNull() ?: return null
         val userId = row.getUUID("id")
         return User(
@@ -70,8 +88,8 @@ class UserRepository {
 
         if (isNewUser) {
             client.preparedQuery(
-                "INSERT INTO user_roles (user_id, role) VALUES ($1, 'CUSTOMER')"
-            ).execute(Tuple.of(userId)).awaitSuspending()
+                "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)"
+            ).execute(Tuple.of(userId, Role.CUSTOMER.name)).awaitSuspending()
         }
 
         return UpsertResult(
@@ -88,13 +106,13 @@ class UserRepository {
         )
     }
 
-    suspend fun addRole(userId: java.util.UUID, role: String) {
+    suspend fun addRole(userId: java.util.UUID, role: Role) {
         client.preparedQuery(
             "INSERT INTO user_roles (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING"
-        ).execute(Tuple.of(userId, role)).awaitSuspending()
+        ).execute(Tuple.of(userId, role.name)).awaitSuspending()
     }
 
-    suspend fun removeRole(userId: java.util.UUID, role: String): Boolean {
+    suspend fun removeRole(userId: java.util.UUID, role: Role): Boolean {
         val rows = client.preparedQuery(
             """
             DELETE FROM user_roles
@@ -102,7 +120,7 @@ class UserRepository {
               AND (SELECT COUNT(*) FROM user_roles WHERE user_id = $1) > 1
             RETURNING user_id
             """.trimIndent()
-        ).execute(Tuple.of(userId, role)).awaitSuspending()
+        ).execute(Tuple.of(userId, role.name)).awaitSuspending()
         return rows.rowCount() > 0
     }
 }
