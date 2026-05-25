@@ -14,7 +14,7 @@ tinto/
 
 REST API built with Quarkus (Kotlin, reactive stack) and PostgreSQL 18.
 
-**Tech stack:** Quarkus 3.30.2 · Kotlin · Java 25 · PostgreSQL 18 · Flyway · SmallRye JWT
+**Tech stack:** Quarkus 3.35.4 · Kotlin · Java 25 · PostgreSQL 18 · Flyway · SmallRye JWT
 
 ### Prerequisites
 
@@ -57,18 +57,18 @@ Exchange a Google or Apple ID token for a Tinto JWT.
 
 ```json
 // Request
-{ "provider": "GOOGLE", "idToken": "eyJ..." }
+{ "provider": "GOOGLE", "idToken": "eyJ...", "userType": "CUSTOMER" }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "isNewUser": true }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userType": "CUSTOMER", "isNewUser": true }
 ```
 
-`isNewUser` is `true` when the account was just created, `false` on subsequent logins.
+`userType` is `"CUSTOMER"` or `"BUSINESS"`. `isNewUser` is `true` when the account was just created, `false` on subsequent logins.
 
 Apple only sends `name` on first login — pass it as an extra field on registration:
 
 ```json
-{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }
+{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice", "userType": "CUSTOMER" }
 ```
 
 #### Vendor endpoints (Bearer token required)

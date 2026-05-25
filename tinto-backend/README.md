@@ -4,7 +4,7 @@ REST API backend for the Tinto loyalty program. Built with Quarkus (Kotlin, reac
 
 ## Tech Stack
 
-- **Runtime**: Quarkus 3.30.2, Kotlin 2.3.21, Java 25
+- **Runtime**: Quarkus 3.35.4, Kotlin 2.3.21, Java 25
 - **HTTP**: `quarkus-rest` (reactive, Vert.x-based)
 - **Database**: PostgreSQL 18, `quarkus-reactive-pg-client`
 - **Migrations**: Flyway
@@ -53,16 +53,16 @@ Exchange a Google or Apple ID token for a Tinto JWT.
 
 ```json
 // Request
-{ "provider": "GOOGLE", "idToken": "eyJ..." }
+{ "provider": "GOOGLE", "idToken": "eyJ...", "userType": "CUSTOMER" }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "isNewUser": true }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userType": "CUSTOMER", "isNewUser": true }
 ```
 
-`isNewUser` is `true` when the account was just created, `false` on subsequent logins.
+`userType` is `"CUSTOMER"` or `"BUSINESS"` — always overwritten on login so users can switch roles. `isNewUser` is `true` when the account was just created, `false` on subsequent logins.
 
 > **Apple note:** Apple only sends `name` on the first login. Pass it as an extra field on registration:
-> `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }`
+> `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice", "userType": "CUSTOMER" }`
 
 Use the returned `token` as a Bearer token on all subsequent requests.
 
@@ -99,4 +99,4 @@ Migrations live in `src/main/resources/db/migration/`. Flyway applies them at st
 
 | Table | Description |
 |-------|-------------|
-| `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |
+| `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). Stores `user_type` (`CUSTOMER` or `BUSINESS`). |
