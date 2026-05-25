@@ -93,6 +93,33 @@ Remove a role from the user's account. Returns `400` if it would leave the accou
 { "id": "uuid", "name": "Alice", "email": "alice@example.com", "userTypes": ["CUSTOMER"] }
 ```
 
+### Check-In
+
+**`POST /check-in`**
+
+Validate a signed QR JWT and record a check-in. Requires `Authorization: Bearer <token>` (Customer role).
+
+```json
+// Request
+{ "qrToken": "eyJ..." }
+
+// Response 200
+{ "cafeId": "cafe_abc123", "checkedInAt": "2025-12-07T10:00:00Z" }
+```
+
+All errors are returned as structured JSON `{ "message": "..." }`:
+
+| Status | Message |
+|--------|---------|
+| 400 | `QR code is not valid` |
+| 400 | `QR code signature is invalid` |
+| 400 | `QR code was not issued by Tinto` |
+| 400 | `QR code has expired` |
+| 400 | `QR code is missing required fields` |
+| 409 | `QR code has already been used` |
+
+The backend re-verifies the RS256 signature, checks the `iss` claim (`"tinto"`), validates expiry, and enforces one-use via a `UNIQUE` constraint on the JWT `jti`.
+
 ### Vendors
 
 | Method | Path | Description |
@@ -148,3 +175,4 @@ Migrations live in `src/main/resources/db/migration/`. Flyway applies them at st
 |-------|-------------|
 | `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |
 | `user_roles` | Join table linking users to their roles (`CUSTOMER`, `BUSINESS`). A user always has at least one role; new accounts are seeded with `CUSTOMER`. |
+| `check_ins` | One row per check-in. `qr_jti` has a `UNIQUE` constraint to prevent replay attacks. `expires_at` mirrors the JWT `exp` claim. |

@@ -31,7 +31,7 @@ fun main() {
         .subject("cafe_abc123")
         .claim("cafeName", "Test Cafe")
         .claim("cafeId", "cafe_abc123")
-        .expiresIn(Duration.ofHours(24))
+        .expiresIn(Duration.ofMinutes(10))
         .sign(privateKey)
 
     val writer = QRCodeWriter()
