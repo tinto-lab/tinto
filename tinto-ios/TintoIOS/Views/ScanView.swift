@@ -64,71 +64,89 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
 struct CheckInSheetView: View {
     let token: DetectedToken
     let onCheckIn: () async throws -> Void
-    let onCancel: () -> Void
+    let onDismiss: () -> Void
 
     @State private var isCheckingIn = false
+    @State private var checkInSucceeded = false
     @State private var errorMessage: String?
 
     var body: some View {
         VStack(spacing: 24) {
-            Image(systemName: "checkmark.seal")
-                .font(.system(size: 56))
-                .foregroundStyle(.green)
+            if checkInSucceeded {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 72))
+                    .foregroundStyle(.green)
+                    .transition(.scale.combined(with: .opacity))
 
-            VStack(spacing: 8) {
-                Text("Ready to Check In?")
+                Text("Checked In!")
                     .font(.title2.bold())
-                Text("QR code detected")
-                    .font(.subheadline)
+                    .transition(.opacity)
+            } else {
+                Image(systemName: "checkmark.seal")
+                    .font(.system(size: 56))
+                    .foregroundStyle(.green)
+
+                VStack(spacing: 8) {
+                    Text("Ready to Check In?")
+                        .font(.title2.bold())
+                    Text("QR code detected")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let error = errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+
+                VStack(spacing: 12) {
+                    Button {
+                        Task {
+                            isCheckingIn = true
+                            errorMessage = nil
+                            do {
+                                try await onCheckIn()
+                                withAnimation(.spring(duration: 0.4)) {
+                                    checkInSucceeded = true
+                                }
+                                try? await Task.sleep(for: .seconds(1.5))
+                                onDismiss()
+                            } catch {
+                                errorMessage = error.localizedDescription
+                                isCheckingIn = false
+                            }
+                        }
+                    } label: {
+                        Group {
+                            if isCheckingIn {
+                                ProgressView()
+                                    .tint(.white)
+                            } else {
+                                Text("Check In!")
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isCheckingIn)
+
+                    Button("Cancel", role: .cancel) {
+                        onDismiss()
+                    }
                     .foregroundStyle(.secondary)
-            }
-
-            if let error = errorMessage {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-            }
-
-            VStack(spacing: 12) {
-                Button {
-                    Task {
-                        isCheckingIn = true
-                        errorMessage = nil
-                        do {
-                            try await onCheckIn()
-                        } catch {
-                            errorMessage = error.localizedDescription
-                        }
-                        isCheckingIn = false
-                    }
-                } label: {
-                    Group {
-                        if isCheckingIn {
-                            ProgressView()
-                                .tint(.white)
-                        } else {
-                            Text("Check In!")
-                                .fontWeight(.semibold)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(isCheckingIn)
-
-                Button("Cancel", role: .cancel) {
-                    onCancel()
-                }
-                .foregroundStyle(.secondary)
+                .padding(.horizontal)
             }
-            .padding(.horizontal)
         }
         .padding(.vertical, 32)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
+        .animation(.default, value: checkInSucceeded)
     }
 }
 
@@ -179,12 +197,12 @@ struct ScanView: View {
                     onCheckIn: {
                         _ = try verifyAndDecodeJWT(token.value)
                         try await postCheckIn(token: token.value)
-                        detectedToken = nil
                     },
-                    onCancel: {
+                    onDismiss: {
                         detectedToken = nil
                     }
                 )
+                .id(token.id)
             }
         }
     }

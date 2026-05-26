@@ -48,14 +48,17 @@ TintoIOS/
 │   ├── ExploreView.swift              # Cafe browsing
 │   ├── CafeDetailView.swift           # Cafe detail
 │   ├── ScanView.swift                 # QR scan + check-in (Customer only)
+│   ├── QRCodeView.swift               # QR code display (Business only)
 │   └── CardView.swift                 # Reusable card component
 ├── ViewModels/
 │   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
 │   ├── ExploreViewModel.swift         # Cafe list state
-│   └── ProfileViewModel.swift        # Role management (add role)
+│   ├── ProfileViewModel.swift         # Role management (add role)
+│   └── QRCodeViewModel.swift          # QR token fetching + vendor selection
 └── Models/
     ├── User.swift
-    └── Cafe.swift
+    ├── Cafe.swift
+    └── Vendor.swift
 ```
 
 ## Architecture
@@ -90,6 +93,12 @@ Dismissing the sheet (Cancel or after a successful check-in) resumes scanning.
 Server errors are decoded from the JSON response body and displayed directly — no hardcoded strings for server-side failures.
 
 To generate test QR codes see the backend dev tools section.
+
+## QR Code Display (Business mode)
+
+The **QR Code tab** is visible only when the active role is `BUSINESS`. It fetches the authenticated user's venues from `GET /vendors/mine`, lets them select one from a dropdown (if they own more than one), then fetches a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code.
+
+Tokens are valid for 10 minutes. After each successful fetch, the app schedules a one-shot 9-minute timer to request a fresh token — keeping the displayed code valid without manual intervention. A manual **Refresh** button is also available.
 
 ## Role Switching
 

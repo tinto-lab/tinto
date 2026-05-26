@@ -2,6 +2,8 @@ import SwiftUI
 
 struct QRCodeView: View {
     @State private var viewModel = QRCodeViewModel()
+    @State private var refreshDisabled = false
+    @State private var isRefreshing = false
 
     var body: some View {
         NavigationStack {
@@ -17,9 +19,7 @@ struct QRCodeView: View {
 
                 Spacer()
 
-                if viewModel.isLoading {
-                    ProgressView("Generating QR code…")
-                } else if let image = viewModel.qrImage {
+                if let image = viewModel.qrImage {
                     Image(uiImage: image)
                         .interpolation(.none)
                         .resizable()
@@ -29,25 +29,46 @@ struct QRCodeView: View {
                         .background(Color.white)
                         .cornerRadius(12)
                         .shadow(radius: 4)
+                        .overlay {
+                            if isRefreshing {
+                                ZStack {
+                                    Color.black.opacity(0.25).cornerRadius(12)
+                                    ProgressView().tint(.white)
+                                }
+                            }
+                        }
 
                     if let name = viewModel.selectedVendor?.name {
                         Text(name)
                             .font(.headline)
                     }
 
-                    Text("Refreshes every 10 minutes")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Button {
+                        guard !refreshDisabled else { return }
+                        refreshDisabled = true
+                        Task {
+                            isRefreshing = true
+                            async let pause: Void = Task.sleep(nanoseconds: 2_000_000_000)
+                            await viewModel.refresh()
+                            isRefreshing = false
+                            try? await pause
+                            refreshDisabled = false
+                        }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(refreshDisabled)
                 } else if let error = viewModel.error {
                     VStack(spacing: 12) {
                         Text(error)
                             .foregroundStyle(.red)
                             .multilineTextAlignment(.center)
-                        Button("Retry") { viewModel.refresh() }
+                        Button("Retry") { Task { await viewModel.refresh() } }
                             .buttonStyle(.bordered)
                     }
                     .padding()
-                } else if viewModel.vendors.isEmpty && !viewModel.isLoading {
+                } else if viewModel.vendors.isEmpty {
                     Text("No venues found.\nCreate a venue to generate a QR code.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)

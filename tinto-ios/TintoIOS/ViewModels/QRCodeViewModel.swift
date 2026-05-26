@@ -15,15 +15,12 @@ class QRCodeViewModel {
         }
     }
     var qrImage: UIImage?
-    var isLoading = false
     var error: String?
 
     private var refreshTimer: Timer?
 
     func loadVendors() async {
-        isLoading = true
         error = nil
-        defer { isLoading = false }
 
         guard let url = URL(string: "\(Config.baseURL)/vendors/mine") else {
             error = "Invalid URL"
@@ -45,10 +42,7 @@ class QRCodeViewModel {
     }
 
     func fetchQRToken(for vendor: Vendor) async {
-        isLoading = true
         error = nil
-        qrImage = nil
-        defer { isLoading = false }
 
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendor.id)/qr-token") else {
             error = "Invalid URL"
@@ -68,9 +62,9 @@ class QRCodeViewModel {
         }
     }
 
-    func refresh() {
+    func refresh() async {
         guard let vendor = selectedVendor else { return }
-        Task { await fetchQRToken(for: vendor) }
+        await fetchQRToken(for: vendor)
     }
 
     private func scheduleRefresh(for vendor: Vendor) {

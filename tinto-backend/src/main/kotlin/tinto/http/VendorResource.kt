@@ -2,7 +2,6 @@ package tinto.http
 
 import io.quarkus.security.Authenticated
 import io.smallrye.jwt.build.Jwt
-import jakarta.annotation.PostConstruct
 import jakarta.inject.Inject
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.GET
@@ -18,11 +17,7 @@ import jakarta.ws.rs.core.SecurityContext
 import kotlinx.coroutines.runBlocking
 import tinto.db.VendorRepository
 import tinto.model.Vendor
-import java.security.KeyFactory
-import java.security.PrivateKey
-import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Duration
-import java.util.Base64
 import java.util.UUID
 
 @Path("/vendors")
@@ -30,19 +25,6 @@ class VendorResource {
 
     @Inject
     lateinit var vendorRepository: VendorRepository
-
-    private lateinit var privateKey: PrivateKey
-
-    @PostConstruct
-    fun init() {
-        val pem = VendorResource::class.java.getResourceAsStream("/privateKey.pem")!!
-            .reader().readText()
-            .replace("-----BEGIN PRIVATE KEY-----", "")
-            .replace("-----END PRIVATE KEY-----", "")
-            .replace(Regex("\\s"), "")
-        privateKey = KeyFactory.getInstance("RSA")
-            .generatePrivate(PKCS8EncodedKeySpec(Base64.getDecoder().decode(pem)))
-    }
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
@@ -86,7 +68,7 @@ class VendorResource {
             .claim("cafeName", vendor.name)
             .claim("jti", UUID.randomUUID().toString())
             .expiresIn(Duration.ofMinutes(10))
-            .sign(privateKey)
+            .sign()
         QrTokenResponse(token)
     }
 
