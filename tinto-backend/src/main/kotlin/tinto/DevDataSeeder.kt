@@ -30,9 +30,9 @@ class DevDataSeeder {
         // Use real account if already logged in; otherwise create a dev placeholder
         val owner = userRepository.upsert(
                 provider = "GOOGLE",
-                providerId = "104131235133765589482",
-                email = "wwang107@gmail.com",
-                name = "Wei Wang",
+                providerId = "108806361510831928447",
+                email = "wang_w@gmx.de",
+                name = "Alex Wang",
             ).user
         val ownerId = owner.id
         userRepository.addRole(ownerId, Role.BUSINESS)

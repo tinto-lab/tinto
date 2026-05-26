@@ -46,3 +46,6 @@ src/main/resources/publicKey.pem
 
 # Local application config overrides
 application.properties.local
+
+# session compiled file
+.kotlin
