@@ -57,10 +57,10 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | POST | `/users/{id}/roles` | Bearer | Add role to own account |
 | DELETE | `/users/{id}/roles/{role}` | Bearer | Remove role from own account |
 | GET | `/vendors` | — | List/search all vendors (`?name=`) |
-| GET | `/vendors/cafes` | — | List all vendors |
+| GET | `/vendors/{id}` | — | Get a single vendor by ID |
 | GET | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
 | GET | `/vendors/{id}/qr-token` | Bearer | Generate signed QR JWT for owned vendor |
-| POST | `/vendors/cafes` | Bearer | Create a vendor |
+| POST | `/vendors` | Bearer | Create a vendor |
 | POST | `/check-in` | Bearer | Validate QR JWT and record check-in |
 
 ### Running & testing
@@ -86,11 +86,12 @@ Tests use a real PostgreSQL container (Testcontainers). Each test class truncate
 
 ```
 TintoIOS/
-├── Models/           # Cafe, User, Vendor — plain Codable structs
-├── ViewModels/       # AuthenticationViewModel, ExploreViewModel, ProfileViewModel, QRCodeViewModel
-├── Views/            # AppView, ExploreView, ScanView, QRCodeView, ProfileView, CafeDetailView
-├── AuthTokenStore    # Stores/retrieves the Tinto JWT from UserDefaults
+├── Models/              # Cafe, User, Vendor — plain Codable structs
+├── ViewModels/          # AuthenticationViewModel, ExploreViewModel, ProfileViewModel, QRCodeViewModel
+├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView, CafeDetailView, ConfettiView
+├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath
+├── AuthTokenStore       # Stores/retrieves the Tinto JWT from UserDefaults
 ├── AuthenticationService  # Google Sign-In → backend login flow
-└── Config            # baseURL (localhost:8080 for simulator, LAN IP for device)
+└── Config               # baseURL (localhost:8080 for simulator, LAN IP for device)
 ```
 

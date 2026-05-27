@@ -39,14 +39,16 @@ static let baseURL = "http://<your-host>:8080"
 ```
 TintoIOS/
 ├── TintoIOSApp.swift                  # App entry point
+├── AppNavigationState.swift           # Shared nav state: selectedTab + explorePath
 ├── AuthenticationService.swift        # Google Sign-In + backend auth
 ├── AuthTokenStore.swift               # JWT storage
 ├── Config.swift                       # Base URL config
 ├── Views/
-│   ├── AppView.swift                  # Root tab view
+│   ├── AppView.swift                  # Root tab view (programmatic tab selection)
 │   ├── ProfileView.swift              # Sign-in / account / role switching
-│   ├── ExploreView.swift              # Cafe browsing
-│   ├── CafeDetailView.swift           # Cafe detail
+│   ├── ExploreView.swift              # Cafe browsing + navigation stack
+│   ├── CafeDetailView.swift           # Cafe detail (optional celebration animation)
+│   ├── ConfettiView.swift             # CAEmitterLayer confetti burst
 │   ├── ScanView.swift                 # QR scan + check-in (Customer only)
 │   ├── QRCodeView.swift               # QR code display (Business only)
 │   └── CardView.swift                 # Reusable card component
@@ -65,6 +67,8 @@ TintoIOS/
 
 MVVM with Swift's `@Observable` framework. Views inject view models via `@Environment`. All async work uses Swift concurrency (`async/await`).
 
+`AppNavigationState` is an `@Observable` class injected into the environment at the root. It owns the active tab (`selectedTab: AppTab`) and the Explore stack (`explorePath: [ExploreDestination]`), enabling cross-tab navigation — for example, a successful check-in on the Scan tab switches to the Explore tab and pushes the cafe's detail view.
+
 ## Authentication
 
 Sign-in is handled in the **Profile tab** via Google Sign-In. On first login the backend creates the account (`isNewUser: true`); subsequent logins return the existing account. The JWT is stored in `AuthTokenStore` and attached to all authenticated requests.
@@ -75,12 +79,13 @@ New accounts are created with the `CUSTOMER` role by default.
 
 The **Scan tab** is visible only when the active role is `CUSTOMER`. It opens the camera via VisionKit's `DataScannerViewController` and listens for QR codes.
 
-When a QR code is detected, scanning pauses and a sheet slides up with a **Check In!** button. Tapping it:
+When a QR code is detected, scanning pauses and a sheet slides up showing the cafe name and a **Check In!** button. Tapping it:
 
 1. Verifies the JWT signature using RS256 (RSA-SHA256) against the backend's public key, which is embedded in the app in PKCS#1 format.
 2. POSTs the token to `POST /check-in` with a `Bearer` auth header.
+3. On success: fetches the full cafe details from `GET /vendors/{id}`, then switches to the Explore tab and navigates to `CafeDetailView` with a confetti celebration animation.
 
-Dismissing the sheet (Cancel or after a successful check-in) resumes scanning.
+Cancelling or encountering an error dismisses the sheet and resumes scanning.
 
 **Error states shown in the sheet:**
 

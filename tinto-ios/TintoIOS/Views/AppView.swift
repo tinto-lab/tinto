@@ -9,24 +9,26 @@ import SwiftUI
 
 struct AppView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
+    @Environment(AppNavigationState.self) private var navigationState
 
     var body: some View {
-        TabView {
-            Tab("Explore", systemImage: "map") {
+        @Bindable var navigationState = navigationState
+        TabView(selection: $navigationState.selectedTab) {
+            Tab("Explore", systemImage: "map", value: AppTab.explore) {
                 ExploreView(userLocation: nil)
             }
 
             if authViewModel.activeRole == .customer {
-                Tab("Scan", systemImage: "camera.viewfinder") {
+                Tab("Scan", systemImage: "camera.viewfinder", value: AppTab.scan) {
                     ScanView()
                 }
             } else if authViewModel.activeRole == .business {
-                Tab("QR Code", systemImage: "qrcode") {
+                Tab("QR Code", systemImage: "qrcode", value: AppTab.qrCode) {
                     QRCodeView()
                 }
             }
 
-            Tab("Profile", systemImage: "person.circle") {
+            Tab("Profile", systemImage: "person.circle", value: AppTab.profile) {
                 ProfileView()
             }
         }

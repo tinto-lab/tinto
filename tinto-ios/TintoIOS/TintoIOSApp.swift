@@ -11,6 +11,7 @@ import GoogleSignIn
 @main
 struct TintoIOSApp: App {
     @State private var authViewModel = AuthenticationViewModel()
+    @State private var navigationState = AppNavigationState()
     
     init() {
         // Configure Google Sign In when app launches
@@ -32,6 +33,7 @@ struct TintoIOSApp: App {
         WindowGroup {
             AppView()
                 .environment(authViewModel)
+                .environment(navigationState)
                 .onOpenURL { url in
                     // Handle the Google Sign In callback URL
                     GIDSignIn.sharedInstance.handle(url)

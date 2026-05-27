@@ -44,15 +44,6 @@ class VendorResourceTest {
     }
 
     @Test
-    fun `GET vendors cafes is public and returns all cafes`() {
-        given()
-            .`when`().get("/vendors/cafes")
-            .then()
-            .statusCode(200)
-            .body("$.size()", `is`(3))
-    }
-
-    @Test
     fun `GET vendors is public and returns all vendors`() {
         given()
             .`when`().get("/vendors")
@@ -91,22 +82,22 @@ class VendorResourceTest {
     }
 
     @Test
-    fun `POST vendors cafes returns 401 without authentication`() {
+    fun `POST vendors returns 401 without authentication`() {
         given()
             .contentType(ContentType.JSON)
             .body("""{"name":"New Cafe"}""")
-            .`when`().post("/vendors/cafes")
+            .`when`().post("/vendors")
             .then()
             .statusCode(401)
     }
 
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
-    fun `POST vendors cafes creates and returns vendor when authenticated`() {
+    fun `POST vendors creates and returns vendor when authenticated`() {
         given()
             .contentType(ContentType.JSON)
             .body("""{"name":"New Cafe","country":"USA","address":"789 Pine St"}""")
-            .`when`().post("/vendors/cafes")
+            .`when`().post("/vendors")
             .then()
             .statusCode(200)
             .body("name", equalTo("New Cafe"))

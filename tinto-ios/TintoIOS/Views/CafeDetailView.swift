@@ -3,8 +3,11 @@ import MapKit
 
 struct CafeDetailView: View {
     let cafe: Cafe
+    var showCelebration: Bool = false
+    @State private var celebrationActive = false
+    @State private var confettiID = UUID()
     @Environment(\.dismiss) private var dismiss
-    
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -114,6 +117,23 @@ struct CafeDetailView: View {
                 
                 Spacer()
             }
+        }
+        .overlay(alignment: .top) {
+            if celebrationActive {
+                ConfettiView()
+                    .id(confettiID)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+        }
+        .onAppear {
+            if showCelebration {
+                confettiID = UUID()
+                celebrationActive = true
+            }
+        }
+        .onDisappear {
+            celebrationActive = false
         }
         .navigationTitle("Cafe Details")
         .navigationBarTitleDisplayMode(.inline)

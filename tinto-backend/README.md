@@ -122,10 +122,15 @@ The backend re-verifies the RS256 signature, checks the `iss` claim (`"tinto"`),
 
 ### Vendors
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/vendors?q=cafes&name=<query>` | Search vendors by type and name |
-| `GET` | `/vendors/cafes` | List all cafes |
+All vendor endpoints are public except where noted.
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/vendors` | — | List all vendors; filter by name with `?name=<query>` |
+| `GET` | `/vendors/{id}` | — | Get a single vendor by ID (404 if not found) |
+| `GET` | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
+| `POST` | `/vendors` | Bearer | Create a new vendor |
+| `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor (403 if not owner) |
 
 ## Dev tools
 

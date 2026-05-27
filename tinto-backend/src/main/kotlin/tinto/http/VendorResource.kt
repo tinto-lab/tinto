@@ -14,7 +14,6 @@ import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.SecurityContext
-import kotlinx.coroutines.runBlocking
 import tinto.db.VendorRepository
 import tinto.model.Vendor
 import java.time.Duration
@@ -28,37 +27,36 @@ class VendorResource {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
-    fun searchVendors(
+    suspend fun listVendors(
         @QueryParam("name") name: String?
-    ): List<Vendor> = runBlocking {
+    ): List<Vendor> =
         if (name.isNullOrBlank()) vendorRepository.findAll()
         else vendorRepository.findByNameContaining(name)
-    }
 
     @GET
-    @Path("cafes")
+    @Path("{id}")
     @Produces(MediaType.APPLICATION_JSON)
-    fun getCafes(): List<Vendor> = runBlocking {
-        vendorRepository.findAll()
+    suspend fun getVendor(@PathParam("id") id: UUID): Vendor {
+        return vendorRepository.findById(id) ?: throw NotFoundException()
     }
 
     @GET
     @Authenticated
     @Path("mine")
     @Produces(MediaType.APPLICATION_JSON)
-    fun getMyVendors(@Context sc: SecurityContext): List<Vendor> = runBlocking {
+    suspend fun getMyVendors(@Context sc: SecurityContext): List<Vendor> {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        vendorRepository.findByOwner(userId)
+        return vendorRepository.findByOwner(userId)
     }
 
     @GET
     @Authenticated
     @Path("{id}/qr-token")
     @Produces(MediaType.APPLICATION_JSON)
-    fun getQrToken(
+    suspend fun getQrToken(
         @PathParam("id") id: UUID,
         @Context sc: SecurityContext,
-    ): QrTokenResponse = runBlocking {
+    ): QrTokenResponse {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
         if (vendor.ownerId != userId) throw ForbiddenException()
@@ -69,19 +67,18 @@ class VendorResource {
             .claim("jti", UUID.randomUUID().toString())
             .expiresIn(Duration.ofMinutes(10))
             .sign()
-        QrTokenResponse(token)
+        return QrTokenResponse(token)
     }
 
     @POST
     @Authenticated
-    @Path("cafes")
     @Produces(MediaType.APPLICATION_JSON)
-    fun createCafe(
+    suspend fun createVendor(
         @Context securityContext: SecurityContext,
         body: CreateVendorRequest,
-    ): Vendor = runBlocking {
+    ): Vendor {
         val ownerId = UUID.fromString(securityContext.userPrincipal.name)
-        vendorRepository.save(
+        return vendorRepository.save(
             ownerId = ownerId,
             name = body.name,
             instagramUrl = body.instagramUrl,

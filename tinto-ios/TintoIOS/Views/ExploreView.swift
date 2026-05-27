@@ -3,10 +3,12 @@ import CoreLocation
 
 struct ExploreView: View {
     @State var viewModel = ExploreViewModel()
+    @Environment(AppNavigationState.self) private var navigationState
     let userLocation: CLLocationCoordinate2D?
 
     var body: some View {
-        NavigationStack {
+        @Bindable var navigationState = navigationState
+        NavigationStack(path: $navigationState.explorePath) {
             VStack {
                 HStack {
                     Image(systemName: "globe")
@@ -53,7 +55,7 @@ struct ExploreView: View {
                     } else {
                         LazyVStack {
                             ForEach(viewModel.cafes) { cafe in
-                                NavigationLink(destination: CafeDetailView(cafe: cafe)) {
+                                NavigationLink(value: ExploreDestination.cafe(cafe)) {
                                     CardView(title: cafe.name, subtitle: cafe.address)
                                 }
                                 .buttonStyle(.plain)
@@ -64,6 +66,14 @@ struct ExploreView: View {
                 }
                 .refreshable {
                     await viewModel.loadCafes()
+                }
+            }
+            .navigationDestination(for: ExploreDestination.self) { destination in
+                switch destination {
+                case .cafe(let cafe):
+                    CafeDetailView(cafe: cafe)
+                case .cafeAfterCheckIn(let cafe):
+                    CafeDetailView(cafe: cafe, showCelebration: true)
                 }
             }
             .task {

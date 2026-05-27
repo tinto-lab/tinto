@@ -88,9 +88,9 @@ Add a role to the user's account (Bearer token required, own account only).
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/vendors` | — | List all vendors, optionally filtered by `?name=<query>` |
-| `GET` | `/vendors/cafes` | — | List all vendors |
+| `GET` | `/vendors/{id}` | — | Get a single vendor by ID |
 | `GET` | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
-| `POST` | `/vendors/cafes` | Bearer | Create a new vendor |
+| `POST` | `/vendors` | Bearer | Create a new vendor |
 | `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor |
 
 `GET /vendors/mine` and `GET /vendors/{id}/qr-token` require a `BUSINESS` role. The QR token is an RS256-signed JWT (10 min expiry) containing `cafeId` and `cafeName` claims, suitable for rendering as a QR code.
@@ -161,7 +161,9 @@ Users can hold multiple roles (`CUSTOMER`, `BUSINESS`). The Profile tab shows a 
 
 ### QR Check-In (Customer mode)
 
-The Scan tab is only visible in Customer mode. It opens the device camera and scans for QR codes containing signed JWTs. When a code is detected, a "Check In!" sheet appears. The app verifies the RS256 signature against the backend's public key before sending the token to `POST /check-in`.
+The Scan tab is only visible in Customer mode. It opens the device camera and scans for QR codes containing signed JWTs. When a code is detected, a sheet slides up showing the cafe name and a **Check In!** button. The app verifies the RS256 signature against the backend's public key before sending the token to `POST /check-in`.
+
+On success the sheet dismisses, the app switches to the Explore tab, and navigates directly to the checked-in cafe's detail view with a confetti celebration animation.
 
 Check-in errors (expired token, duplicate scan, wrong issuer, etc.) are returned as structured JSON and displayed verbatim in the sheet.
 

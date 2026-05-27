@@ -36,7 +36,7 @@ class ExploreViewModel {
             isLoadingCafes = false
         }
         
-        guard let url = URL(string: "\(Config.baseURL)/vendors/cafes") else {
+        guard let url = URL(string: "\(Config.baseURL)/vendors") else {
             cafesError = "Invalid URL"
             return
         }
@@ -71,7 +71,6 @@ class ExploreViewModel {
         // Build URL with query parameters
         var components = URLComponents(string: "\(Config.baseURL)/vendors")
         components?.queryItems = [
-            URLQueryItem(name: "q", value: "cafes"),
             URLQueryItem(name: "name", value: searchText)
         ]
         

@@ -63,8 +63,9 @@ struct DataScannerRepresentable: UIViewControllerRepresentable {
 
 struct CheckInSheetView: View {
     let token: DetectedToken
-    let onCheckIn: () async throws -> Void
-    let onDismiss: () -> Void
+    let cafeName: String
+    let onCheckIn: () async throws -> Cafe
+    let onComplete: (Cafe?) -> Void
 
     @State private var isCheckingIn = false
     @State private var checkInSucceeded = false
@@ -87,11 +88,12 @@ struct CheckInSheetView: View {
                     .foregroundStyle(.green)
 
                 VStack(spacing: 8) {
-                    Text("Ready to Check In?")
-                        .font(.title2.bold())
-                    Text("QR code detected")
+                    Text("Check in at")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    Text(cafeName)
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
                 }
 
                 if let error = errorMessage {
@@ -108,12 +110,12 @@ struct CheckInSheetView: View {
                             isCheckingIn = true
                             errorMessage = nil
                             do {
-                                try await onCheckIn()
+                                let cafe = try await onCheckIn()
                                 withAnimation(.spring(duration: 0.4)) {
                                     checkInSucceeded = true
                                 }
                                 try? await Task.sleep(for: .seconds(1.5))
-                                onDismiss()
+                                onComplete(cafe)
                             } catch {
                                 errorMessage = error.localizedDescription
                                 isCheckingIn = false
@@ -136,7 +138,7 @@ struct CheckInSheetView: View {
                     .disabled(isCheckingIn)
 
                     Button("Cancel", role: .cancel) {
-                        onDismiss()
+                        onComplete(nil)
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -173,6 +175,7 @@ enum CheckInError: LocalizedError {
 struct ScanView: View {
     @State private var detectedToken: DetectedToken?
     @State private var isActive = false
+    @Environment(AppNavigationState.self) private var navigationState
 
     var body: some View {
         NavigationStack {
@@ -194,12 +197,21 @@ struct ScanView: View {
             .sheet(item: $detectedToken) { token in
                 CheckInSheetView(
                     token: token,
+                    cafeName: decodeCafeName(from: token.value) ?? "this cafe",
                     onCheckIn: {
-                        _ = try verifyAndDecodeJWT(token.value)
+                        let payload = try verifyAndDecodeJWT(token.value)
                         try await postCheckIn(token: token.value)
+                        return try await fetchCafe(cafeId: payload["cafeId"] as? String)
                     },
-                    onDismiss: {
-                        detectedToken = nil
+                    onComplete: { cafe in
+                        if let cafe {
+                            isActive = false
+                            detectedToken = nil
+                            navigationState.selectedTab = .explore
+                            navigationState.explorePath = [.cafeAfterCheckIn(cafe)]
+                        } else {
+                            detectedToken = nil
+                        }
                     }
                 )
                 .id(token.id)
@@ -208,6 +220,19 @@ struct ScanView: View {
     }
 
     // MARK: - JWT helpers
+
+    private func decodeCafeName(from jwt: String) -> String? {
+        let parts = jwt.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var b64 = String(parts[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64 += "=" }
+        guard let data = Data(base64Encoded: b64),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+        return json["cafeName"] as? String
+    }
 
     private func verifyAndDecodeJWT(_ jwt: String) throws -> [String: Any] {
         let parts = jwt.split(separator: ".")
@@ -280,6 +305,22 @@ struct ScanView: View {
                 ?? "Check-in failed. Please try again."
             throw CheckInError.server(message)
         }
+    }
+
+    private func fetchCafe(cafeId: String?) async throws -> Cafe {
+        guard let cafeId, let id = UUID(uuidString: cafeId),
+              let url = URL(string: "\(Config.baseURL)/vendors/\(id)") else {
+            throw CheckInError.invalidToken
+        }
+        var request = URLRequest(url: url)
+        if let authToken = AuthTokenStore.shared.token {
+            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw CheckInError.failed
+        }
+        return try JSONDecoder().decode(Cafe.self, from: data)
     }
 }
 
