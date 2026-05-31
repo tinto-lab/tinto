@@ -214,12 +214,55 @@ class LoyaltyResourceTest {
             .statusCode(404)
     }
 
+    // --- GET /loyalty/programs/{vendorId}/all ---
+
+    @Test
+    fun `GET programs all returns 401 without authentication`() {
+        given()
+            .`when`().get("/loyalty/programs/${program.vendorId}/all")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `GET programs all returns all programs newest first`() {
+        val newerProgram = runBlocking { loyaltyProgramRepository.create(program.vendorId, 10) }
+        given()
+            .`when`().get("/loyalty/programs/${program.vendorId}/all")
+            .then()
+            .statusCode(200)
+            .body("$.size()", `is`(2))
+            .body("[0].goalCount", equalTo(newerProgram.goalCount))
+            .body("[1].goalCount", equalTo(program.goalCount))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000001")
+    fun `GET programs all returns 403 when user does not own the vendor`() {
+        given()
+            .`when`().get("/loyalty/programs/${program.vendorId}/all")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `GET programs all returns empty list when vendor has no programs`() {
+        val emptyVendor = runBlocking { vendorRepository.save(ownerId, "Empty Cafe") }
+        given()
+            .`when`().get("/loyalty/programs/${emptyVendor.id}/all")
+            .then()
+            .statusCode(200)
+            .body("$.size()", `is`(0))
+    }
+
     // --- GET /loyalty/programs/{vendorId}/stats ---
 
     @Test
     fun `GET program stats returns 401 without authentication`() {
         given()
-            .`when`().get("/loyalty/programs/${program.vendorId}/stats")
+            .`when`().get("/loyalty/programs/${program.id}/stats")
             .then()
             .statusCode(401)
     }
@@ -228,7 +271,7 @@ class LoyaltyResourceTest {
     @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
     fun `GET program stats returns correct counts`() {
         given()
-            .`when`().get("/loyalty/programs/${program.vendorId}/stats")
+            .`when`().get("/loyalty/programs/${program.id}/stats")
             .then()
             .statusCode(200)
             .body("activeCount",     `is`(1))
@@ -238,10 +281,10 @@ class LoyaltyResourceTest {
 
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
-    fun `GET program stats returns zeros when vendor has no program`() {
-        val emptyVendor = runBlocking { vendorRepository.save(ownerId, "Empty Cafe") }
+    fun `GET program stats returns zeros for a program with no cards`() {
+        val emptyProgram = runBlocking { loyaltyProgramRepository.create(program.vendorId, 3) }
         given()
-            .`when`().get("/loyalty/programs/${emptyVendor.id}/stats")
+            .`when`().get("/loyalty/programs/${emptyProgram.id}/stats")
             .then()
             .statusCode(200)
             .body("activeCount",     `is`(0))
@@ -253,14 +296,14 @@ class LoyaltyResourceTest {
     @TestSecurity(user = "00000000-0000-0000-0000-000000000001")
     fun `GET program stats returns 403 when user does not own the vendor`() {
         given()
-            .`when`().get("/loyalty/programs/${program.vendorId}/stats")
+            .`when`().get("/loyalty/programs/${program.id}/stats")
             .then()
             .statusCode(403)
     }
 
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
-    fun `GET program stats returns 404 for non-existent vendor`() {
+    fun `GET program stats returns 404 for non-existent program`() {
         given()
             .`when`().get("/loyalty/programs/${UUID.randomUUID()}/stats")
             .then()

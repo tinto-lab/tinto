@@ -114,18 +114,31 @@ class LoyaltyResource {
 
     @GET
     @Authenticated
-    @Path("programs/{vendorId}/stats")
+    @Path("programs/{vendorId}/all")
     @Produces(MediaType.APPLICATION_JSON)
-    suspend fun getProgramStats(
+    suspend fun listPrograms(
         @PathParam("vendorId") vendorId: UUID,
         @Context sc: SecurityContext,
-    ): ProgramStats {
+    ): List<LoyaltyProgram> {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val vendor = vendorRepository.findById(vendorId) ?: throw NotFoundException()
         if (vendor.ownerId != userId) throw ForbiddenException()
-        val program = loyaltyProgramRepository.findLatestByVendor(vendorId)
-            ?: return ProgramStats(0, 0, 0)
-        return loyaltyCardRepository.countByVendorAndProgram(vendorId, program.id)
+        return loyaltyProgramRepository.findAllByVendor(vendorId)
+    }
+
+    @GET
+    @Authenticated
+    @Path("programs/{programId}/stats")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun getProgramStats(
+        @PathParam("programId") programId: UUID,
+        @Context sc: SecurityContext,
+    ): ProgramStats {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val program = loyaltyProgramRepository.findById(programId) ?: throw NotFoundException()
+        val vendor = vendorRepository.findById(program.vendorId) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        return loyaltyCardRepository.countByVendorAndProgram(program.vendorId, programId)
     }
 }
 

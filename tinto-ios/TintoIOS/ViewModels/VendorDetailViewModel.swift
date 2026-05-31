@@ -6,11 +6,13 @@ import Foundation
 class VendorDetailViewModel {
     let vendor: Vendor
 
-    var program: LoyaltyProgram?
-    var stats: ProgramStats?
+    var programs: [LoyaltyProgram] = []
+    var statsMap: [UUID: ProgramStats] = [:]
     var isLoading = false
     var isSaving = false
     var error: String?
+
+    var currentProgram: LoyaltyProgram? { programs.first }
 
     init(vendor: Vendor) {
         self.vendor = vendor
@@ -20,13 +22,11 @@ class VendorDetailViewModel {
         isLoading = true
         error = nil
         defer { isLoading = false }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.fetchProgram() }
-            group.addTask { await self.fetchStats() }
-        }
+        await fetchPrograms()
+        await fetchAllStats()
     }
 
-    func createOrUpdateProgram(goalCount: Int) async {
+    func createProgram(goalCount: Int) async {
         guard let url = URL(string: "\(Config.baseURL)/loyalty/programs") else { return }
         struct Body: Encodable { let vendorId: String; let goalCount: Int }
         guard let json = try? JSONEncoder().encode(Body(vendorId: vendor.id.uuidString, goalCount: goalCount)) else { return }
@@ -34,16 +34,16 @@ class VendorDetailViewModel {
         error = nil
         defer { isSaving = false }
         do {
-            let data = try await APIClient.shared.post(url, json: json)
-            program = try JSONDecoder.api.decode(LoyaltyProgram.self, from: data)
-            await fetchStats()
+            _ = try await APIClient.shared.post(url, json: json)
+            await fetchPrograms()
+            await fetchAllStats()
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    func setActive(_ isActive: Bool) async {
-        guard let program, let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(program.id)") else { return }
+    func setActive(_ isActive: Bool, program: LoyaltyProgram) async {
+        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(program.id)") else { return }
         struct Body: Encodable { let active: Bool }
         guard let json = try? JSONEncoder().encode(Body(active: isActive)) else { return }
         isSaving = true
@@ -51,31 +51,41 @@ class VendorDetailViewModel {
         defer { isSaving = false }
         do {
             let data = try await APIClient.shared.patch(url, json: json)
-            self.program = try JSONDecoder.api.decode(LoyaltyProgram.self, from: data)
+            let updated = try JSONDecoder.api.decode(LoyaltyProgram.self, from: data)
+            if let idx = programs.firstIndex(where: { $0.id == program.id }) {
+                programs[idx] = updated
+            }
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    private func fetchProgram() async {
-        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(vendor.id)") else { return }
+    private func fetchPrograms() async {
+        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(vendor.id)/all") else { return }
         do {
             let data = try await APIClient.shared.get(url)
-            program = try JSONDecoder.api.decode(LoyaltyProgram.self, from: data)
-        } catch let error as APIClient.APIError where error.statusCode == 404 {
-            program = nil
+            programs = try JSONDecoder.api.decode([LoyaltyProgram].self, from: data)
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    private func fetchStats() async {
-        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(vendor.id)/stats") else { return }
+    private func fetchAllStats() async {
+        await withTaskGroup(of: Void.self) { group in
+            for program in programs {
+                group.addTask { await self.fetchStats(for: program) }
+            }
+        }
+    }
+
+    private func fetchStats(for program: LoyaltyProgram) async {
+        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(program.id)/stats") else { return }
         do {
             let data = try await APIClient.shared.get(url)
-            stats = try JSONDecoder.api.decode(ProgramStats.self, from: data)
+            let stats = try JSONDecoder.api.decode(ProgramStats.self, from: data)
+            statsMap[program.id] = stats
         } catch {
-            self.error = error.localizedDescription
+            // non-fatal: row shows no stats if this fails
         }
     }
 }

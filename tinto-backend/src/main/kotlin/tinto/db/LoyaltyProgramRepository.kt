@@ -43,6 +43,13 @@ class LoyaltyProgramRepository {
         return rows.firstOrNull()?.let { rowToProgram(it) }
     }
 
+    suspend fun findAllByVendor(vendorId: UUID): List<LoyaltyProgram> {
+        val rows = client.preparedQuery(
+            "SELECT * FROM loyalty_programs WHERE vendor_id = \$1 ORDER BY created_at DESC"
+        ).execute(Tuple.of(vendorId)).awaitSuspending()
+        return rows.map { rowToProgram(it) }
+    }
+
     suspend fun setActive(programId: UUID, isActive: Boolean): LoyaltyProgram? {
         val rows = client.preparedQuery(
             "UPDATE loyalty_programs SET is_active = $2 WHERE id = $1 RETURNING *"

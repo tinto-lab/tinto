@@ -14,7 +14,24 @@ struct VendorManagementView: View {
                 } else if let error = viewModel.error {
                     ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
                 } else if viewModel.vendors.isEmpty {
-                    ContentUnavailableView("No Vendors", systemImage: "storefront", description: Text("You have no registered venues yet."))
+                    VStack(spacing: 16) {
+                        Spacer()
+                        Image(systemName: "storefront")
+                            .font(.system(size: 48))
+                            .foregroundStyle(Color.ghibliSubtle)
+                        Text("No Vendors")
+                            .font(.title2).bold()
+                            .foregroundStyle(Color.ghibliInk)
+                        Text("You have no registered venues yet.")
+                            .foregroundStyle(Color.ghibliSubtle)
+                        Button("Register Your First Venue") {
+                            navigationState.vendorManagementPath.append(.createVendor)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.ghibliInk)
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(viewModel.vendors) { vendor in
                         NavigationLink(value: VendorManagementDestination.vendorDetail(vendor)) {
@@ -28,10 +45,25 @@ struct VendorManagementView: View {
                 }
             }
             .navigationTitle("My Vendors")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        navigationState.vendorManagementPath.append(.createVendor)
+                    } label: {
+                        Image(systemName: "plus")
+                            .foregroundStyle(Color.ghibliInk)
+                    }
+                }
+            }
             .navigationDestination(for: VendorManagementDestination.self) { destination in
                 switch destination {
                 case .vendorDetail(let vendor):
                     VendorDetailView(vendor: vendor)
+                case .createVendor:
+                    CreateVendorView { vendor in
+                        navigationState.vendorManagementPath = [.vendorDetail(vendor)]
+                        Task { await viewModel.load() }
+                    }
                 }
             }
         }
