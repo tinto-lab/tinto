@@ -177,3 +177,26 @@ Only four colors are defined in `Color+Ghibli.swift`. Use only these:
 
 Do not introduce new color tokens. Map any new UI element to one of these four.
 
+### View styling
+
+Every view must apply `Color.ghibliBackground.ignoresSafeArea()` as its page background and declare a navigation title. Title display mode follows screen type:
+
+**Root tab screens** (Explore, Scan, QR Code, Profile, My Vendors) — large title, no explicit display mode needed:
+```swift
+.navigationTitle("Explore")
+.background(Color.ghibliBackground.ignoresSafeArea())
+```
+
+**Pushed detail screens** (Cafe Details, Loyalty Card, Reviews, Write a Review, Vendor Detail, New Venue) — inline title:
+```swift
+.navigationTitle("Cafe Details")
+.navigationBarTitleDisplayMode(.inline)
+.background(Color.ghibliBackground.ignoresSafeArea())
+```
+
+**List-based screens** — also add `.scrollContentBackground(.hidden)` before the background to suppress the default white list fill:
+```swift
+.scrollContentBackground(.hidden)
+.background(Color.ghibliBackground.ignoresSafeArea())
+```
+
