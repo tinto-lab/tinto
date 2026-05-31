@@ -110,6 +110,8 @@ Add a role to the user's account (Bearer token required, own account only).
 |--------|------|------|-------------|
 | `POST` | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
 | `GET` | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program |
+| `PATCH` | `/loyalty/programs/{programId}` | Bearer (owner) | Archive or restore a program (`{ "active": false/true }`) |
+| `GET` | `/loyalty/programs/{vendorId}/stats` | Bearer (owner) | Card counts for the current program |
 | `GET` | `/loyalty/cards/mine` | Bearer | Get the customer's loyalty cards (`?vendorId=` to filter by vendor; `?status=active&status=redeemable` to filter by status — default returns all including redeemed) |
 | `POST` | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed loyalty card |
 
@@ -172,7 +174,15 @@ static let baseURL = "http://<your-host>:8080"
 
 ### Architecture
 
-MVVM with Swift's `@Observable` framework. Views inject view models via `@Environment`. All async work uses Swift concurrency (`async/await`).
+MVVM with Swift's `@Observable` framework. All async work uses Swift concurrency (`async/await`).
+
+**HTTP layer** — a single `APIClient` handles all network requests: it injects the Bearer token automatically and converts non-2xx responses into typed errors. A shared `JSONDecoder.api` handles snake_case keys and ISO 8601 dates.
+
+**Navigation** — the Explore tab uses a typed `NavigationStack` path. All destinations (`cafe`, `cafeAfterCheckIn`, `reviews`, `loyaltyCard`, `writeReview`) are cases of `ExploreDestination` and handled centrally in `ExploreView`. This means any screen in the explore stack can push any other screen by appending a value to the path.
+
+**ViewModel stability** — `CafeVMStore` (owned by `ExploreView`) maintains one `LoyaltyCardViewModel` and one `ReviewViewModel` per cafe UUID. `CafeDetailView` receives these as parameters rather than creating its own, so navigating back to a previously-visited cafe reuses the existing VM instead of re-fetching.
+
+**Auth state** — `AuthTokenStore` is `@Observable` and injected into the SwiftUI environment at the app root, so views react to sign-in/sign-out without manual state management.
 
 ### Role Switching
 
@@ -194,11 +204,13 @@ cd tinto-backend
 open qr-checkin.png
 ```
 
+### Vendor Management (Business mode)
+
+The Vendors tab (visible in Business mode) lists all owned venues. Tapping one opens a detail screen where the owner can set up or update the loyalty program goal, archive/restore the program, and see live card counts (active, redeemable, redeemed) for the current program.
+
 ### QR Code Display (Business mode)
 
 The QR Code tab is only visible in Business mode. It fetches the authenticated user's owned vendors from `GET /vendors/mine`, lets them select one from a dropdown, then requests a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code. The token refreshes automatically every 10 minutes before it expires.
-
-The QR Code tab also shows the vendor's current loyalty program (goal count) and a **Set Program** / **Update** button that opens a sheet with a stepper — posting to `POST /loyalty/programs` to create a new program.
 
 ### Loyalty Cards (Customer mode)
 
@@ -220,8 +232,9 @@ Validates a signed QR JWT and records a check-in (Bearer token required, Custome
 { "cafeId": "cafe_abc123", "checkedInAt": "2025-12-07T10:00:00Z" }
 
 // Error responses
-{ "message": "QR code has expired" }           // 400
-{ "message": "QR code signature is invalid" }  // 400
-{ "message": "QR code was not issued by Tinto" } // 400
-{ "message": "QR code has already been used" } // 409
+{ "message": "QR code has expired" }                    // 400
+{ "message": "QR code signature is invalid" }           // 400
+{ "message": "QR code was not issued by Tinto" }        // 400
+{ "message": "Loyalty program has been deactivated" }   // 400
+{ "message": "QR code has already been used" }          // 409
 ```

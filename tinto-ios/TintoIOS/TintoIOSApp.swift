@@ -34,8 +34,9 @@ struct TintoIOSApp: App {
             AppView()
                 .environment(authViewModel)
                 .environment(navigationState)
+                .environment(AuthTokenStore.shared)
                 .preferredColorScheme(.light)
-                .tint(.ghibliForest)
+                .tint(.ghibliInk)
                 .onOpenURL { url in
                     GIDSignIn.sharedInstance.handle(url)
                 }

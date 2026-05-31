@@ -10,7 +10,7 @@ struct ReviewsView: View {
                     if let summary = viewModel.summary, summary.totalCount > 0 {
                         HStack(spacing: 8) {
                             Image(systemName: "star.fill")
-                                .foregroundStyle(Color.ghibliAmber)
+                                .foregroundStyle(Color.ghibliSubtle)
                                 .font(.largeTitle)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(String(format: "%.1f", summary.averageRating))
@@ -72,7 +72,7 @@ private struct ReviewRow: View {
                 ForEach(1...5, id: \.self) { star in
                     Image(systemName: star <= review.rating ? "star.fill" : "star")
                         .font(.caption)
-                        .foregroundStyle(Color.ghibliAmber)
+                        .foregroundStyle(Color.ghibliSubtle)
                 }
             }
 

@@ -4,11 +4,12 @@ import MapKit
 struct CafeDetailView: View {
     let cafe: Cafe
     var showCelebration: Bool = false
+    let loyaltyVM: LoyaltyCardViewModel
+    let reviewVM: ReviewViewModel
+
     @State private var celebrationActive = false
     @State private var confettiID = UUID()
-    @State private var loyaltyVM = LoyaltyCardViewModel()
-    @State private var reviewVM = ReviewViewModel()
-    @Environment(\.dismiss) private var dismiss
+    @Environment(AuthTokenStore.self) private var authTokenStore
 
     var body: some View {
         ScrollView {
@@ -23,34 +24,30 @@ struct CafeDetailView: View {
 
                 // Action buttons
                 HStack(spacing: 10) {
-                    NavigationLink {
-                        WriteReviewView(vendorId: cafe.id, vendorName: cafe.name, viewModel: reviewVM)
-                    } label: {
+                    NavigationLink(value: ExploreDestination.writeReview(cafe)) {
                         Label("Write a Review", systemImage: "square.and.pencil")
                             .font(.subheadline)
                             .foregroundStyle(Color.ghibliInk)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(Color.ghibliForest.opacity(0.4), lineWidth: 1))
+                            .overlay(Capsule().stroke(Color.ghibliSubtle.opacity(0.4), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
 
-                    if AuthTokenStore.shared.token != nil {
-                        NavigationLink {
-                            LoyaltyCardView(vendorId: cafe.id, cafeName: cafe.name, viewModel: loyaltyVM)
-                        } label: {
+                    if authTokenStore.token != nil {
+                        NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
                             Label("My Loyalty Card", systemImage: "creditcard")
                                 .font(.subheadline)
                                 .foregroundStyle(Color.ghibliInk)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.ghibliForest.opacity(0.4), lineWidth: 1))
+                                .overlay(Capsule().stroke(Color.ghibliSubtle.opacity(0.4), lineWidth: 1))
                                 .overlay(alignment: .topTrailing) {
                                     if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
                                         Circle()
-                                            .fill(Color.ghibliSky)
+                                            .fill(Color.ghibliSubtle)
                                             .frame(width: 8, height: 8)
                                             .offset(x: 4, y: -4)
                                     }
@@ -60,11 +57,9 @@ struct CafeDetailView: View {
                     }
                 }
                 .padding(.horizontal)
-                
+
                 // Review summary row
-                NavigationLink {
-                    ReviewsView(cafe: cafe, viewModel: reviewVM)
-                } label: {
+                NavigationLink(value: ExploreDestination.reviews(cafe)) {
                     let count = reviewVM.summary?.totalCount ?? 0
                     let avgText = count > 0
                         ? String(format: "%.1f", reviewVM.summary!.averageRating)
@@ -101,100 +96,60 @@ struct CafeDetailView: View {
                         .font(.title2)
                         .bold()
                         .padding(.horizontal)
-                    
+
                     VStack(spacing: 12) {
-                        // Address
-                        InfoRow(
-                            icon: "location.fill",
-                            title: "Address",
-                            value: cafe.address
-                        )
+                        InfoRow(icon: "location.fill", title: "Address", value: cafe.address)
 
-                        Divider()
-                            .padding(.leading, 44)
+                        Divider().padding(.leading, 44)
 
-                        // Country
-                        InfoRow(
-                            icon: "flag.fill",
-                            title: "Country",
-                            value: cafe.country
-                        )
+                        InfoRow(icon: "flag.fill", title: "Country", value: cafe.country)
 
-                        Divider()
-                            .padding(.leading, 44)
-                        
-                        // Phone Number
                         if let phoneNumber = cafe.phoneNumber {
-                            InfoRow(
-                                icon: "phone.fill",
-                                title: "Phone",
-                                value: phoneNumber,
-                                action: {
-                                    if let url = URL(string: "tel://\(phoneNumber)") {
-                                        UIApplication.shared.open(url)
-                                    }
+                            Divider().padding(.leading, 44)
+                            InfoRow(icon: "phone.fill", title: "Phone", value: phoneNumber) {
+                                if let url = URL(string: "tel://\(phoneNumber)") {
+                                    UIApplication.shared.open(url)
                                 }
-                            )
-                            
-                            Divider()
-                                .padding(.leading, 44)
+                            }
                         }
-                        
-                        // Email
+
                         if let email = cafe.email {
-                            InfoRow(
-                                icon: "envelope.fill",
-                                title: "Email",
-                                value: email,
-                                action: {
-                                    if let url = URL(string: "mailto:\(email)") {
-                                        UIApplication.shared.open(url)
-                                    }
+                            Divider().padding(.leading, 44)
+                            InfoRow(icon: "envelope.fill", title: "Email", value: email) {
+                                if let url = URL(string: "mailto:\(email)") {
+                                    UIApplication.shared.open(url)
                                 }
-                            )
-                            
-                            Divider()
-                                .padding(.leading, 44)
+                            }
                         }
-                        
-                        // Instagram
+
                         if let instagramURL = cafe.instagramURL {
-                            InfoRow(
-                                icon: "camera.fill",
-                                title: "Instagram",
-                                value: instagramURL,
-                                action: {
-                                    if let url = URL(string: instagramURL) {
-                                        UIApplication.shared.open(url)
-                                    }
+                            Divider().padding(.leading, 44)
+                            InfoRow(icon: "camera.fill", title: "Instagram", value: instagramURL) {
+                                if let url = URL(string: instagramURL) {
+                                    UIApplication.shared.open(url)
                                 }
-                            )
+                            }
                         }
                     }
                     .padding(.horizontal)
                 }
                 .padding(.vertical)
-                
+
                 // Map if location is available
                 if let location = cafe.location {
                     Map(initialPosition: .region(MKCoordinateRegion(
-                        center: CLLocationCoordinate2D(
-                            latitude: location.latitude,
-                            longitude: location.longitude
-                        ),
+                        center: CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude),
                         span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))),
                         interactionModes: []
                     ) {
                         Marker(cafe.name, coordinate: CLLocationCoordinate2D(
-                            latitude: location.latitude,
-                            longitude: location.longitude
-                        ))
+                            latitude: location.latitude, longitude: location.longitude))
                     }
                     .frame(height: 250)
                     .cornerRadius(12)
                     .padding(.horizontal)
                 }
-                
+
                 Spacer()
             }
         }
@@ -227,7 +182,6 @@ struct CafeDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    // Share functionality
                     shareContent()
                 } label: {
                     Image(systemName: "square.and.arrow.up")
@@ -235,19 +189,11 @@ struct CafeDetailView: View {
             }
         }
     }
-    
+
     private func shareContent() {
         var items: [Any] = [cafe.name]
-        
-        if let instagramURL = cafe.instagramURL {
-            items.append(instagramURL)
-        }
-        
-        let activityController = UIActivityViewController(
-            activityItems: items,
-            applicationActivities: nil
-        )
-        
+        if let instagramURL = cafe.instagramURL { items.append(instagramURL) }
+        let activityController = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
            let rootViewController = windowScene.windows.first?.rootViewController {
             rootViewController.present(activityController, animated: true)
@@ -260,29 +206,26 @@ struct InfoRow: View {
     let title: String
     let value: String
     var action: (() -> Void)? = nil
-    
+
     var body: some View {
-        Button(action: {
-            action?()
-        }) {
+        Button(action: { action?() }) {
             HStack(spacing: 16) {
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundStyle(Color.ghibliSky)
+                    .foregroundStyle(Color.ghibliSubtle)
                     .frame(width: 28)
-                
+
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    
                     Text(value)
                         .font(.body)
                         .foregroundStyle(.primary)
                 }
-                
+
                 Spacer()
-                
+
                 if action != nil {
                     Image(systemName: "chevron.right")
                         .font(.caption)
@@ -295,33 +238,35 @@ struct InfoRow: View {
     }
 }
 
-#Preview("Unauthencated") {
+#Preview("Unauthenticated") {
     NavigationStack {
-        CafeDetailView(cafe: Cafe(
-            id: UUID(),
-            name: "Sample Cafe",
-            address: "123 Main Street, Downtown",
-            country: "United States",
-            instagramURL: "https://instagram.com/samplecafe",
-            email: "hello@samplecafe.com",
-            phoneNumber: "+1 234 567 8900",
-            location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
-        ))
+        CafeDetailView(
+            cafe: Cafe(
+                id: UUID(), name: "Sample Cafe", address: "123 Main Street, Downtown",
+                country: "United States", instagramURL: "https://instagram.com/samplecafe",
+                email: "hello@samplecafe.com", phoneNumber: "+1 234 567 8900",
+                location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
+            ),
+            loyaltyVM: LoyaltyCardViewModel(),
+            reviewVM: ReviewViewModel()
+        )
     }
+    .environment(AuthTokenStore.shared)
 }
 
 #Preview("Authenticated - Active Card") {
     AuthTokenStore.shared.token = "preview-token"
     return NavigationStack {
-        CafeDetailView(cafe: Cafe(
-            id: UUID(),
-            name: "Sample Cafe",
-            address: "123 Main Street, Downtown",
-            country: "United States",
-            instagramURL: "https://instagram.com/samplecafe",
-            email: "hello@samplecafe.com",
-            phoneNumber: "+1 234 567 8900",
-            location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
-        ))
+        CafeDetailView(
+            cafe: Cafe(
+                id: UUID(), name: "Sample Cafe", address: "123 Main Street, Downtown",
+                country: "United States", instagramURL: "https://instagram.com/samplecafe",
+                email: "hello@samplecafe.com", phoneNumber: "+1 234 567 8900",
+                location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
+            ),
+            loyaltyVM: LoyaltyCardViewModel(),
+            reviewVM: ReviewViewModel()
+        )
     }
+    .environment(AuthTokenStore.shared)
 }

@@ -23,7 +23,7 @@ struct WriteReviewView: View {
                     } label: {
                         Image(systemName: star <= selectedRating ? "star.fill" : "star")
                             .font(.title)
-                            .foregroundStyle(Color.ghibliAmber)
+                            .foregroundStyle(Color.ghibliSubtle)
                     }
                     .buttonStyle(.plain)
                 }
@@ -65,7 +65,7 @@ struct WriteReviewView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(selectedRating == 0 ? Color.secondary.opacity(0.3) : Color.ghibliForest)
+                .background(selectedRating == 0 ? Color.secondary.opacity(0.3) : Color.ghibliInk)
                 .foregroundStyle(.white)
                 .cornerRadius(12)
             }

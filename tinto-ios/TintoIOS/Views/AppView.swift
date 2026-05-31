@@ -14,8 +14,14 @@ struct AppView: View {
     var body: some View {
         @Bindable var navigationState = navigationState
         TabView(selection: $navigationState.selectedTab) {
-            Tab("Explore", systemImage: "map", value: AppTab.explore) {
-                ExploreView(userLocation: nil)
+            if authViewModel.activeRole == .business {
+                Tab("Vendors", systemImage: "storefront", value: AppTab.vendorManagement) {
+                    VendorManagementView()
+                }
+            } else {
+                Tab("Explore", systemImage: "map", value: AppTab.explore) {
+                    ExploreView(userLocation: nil)
+                }
             }
 
             if authViewModel.activeRole == .customer {
@@ -39,4 +45,5 @@ struct AppView: View {
     AppView()
         .environment(AuthenticationViewModel())
         .environment(AppNavigationState())
+        .environment(AuthTokenStore.shared)
 }

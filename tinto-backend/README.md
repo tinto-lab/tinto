@@ -116,9 +116,10 @@ All errors are returned as structured JSON `{ "message": "..." }`:
 | 400 | `QR code was not issued by Tinto` |
 | 400 | `QR code has expired` |
 | 400 | `QR code is missing required fields` |
+| 400 | `Loyalty program has been deactivated` |
 | 409 | `QR code has already been used` |
 
-The backend re-verifies the RS256 signature, checks the `iss` claim (`"tinto"`), validates expiry, and enforces one-use via a `UNIQUE` constraint on the JWT `jti`.
+The backend re-verifies the RS256 signature, checks the `iss` claim (`"tinto"`), validates expiry, and enforces one-use via a `UNIQUE` constraint on the JWT `jti`. If the vendor's loyalty program is archived and the customer has no existing active card, the check-in is rejected entirely (visit not recorded).
 
 ### Vendors
 
@@ -141,12 +142,31 @@ All vendor endpoints are public except where noted.
 { "vendorId": "uuid", "goalCount": 10 }
 
 // Response 200
-{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "createdAt": "..." }
+{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "active": true, "createdAt": "..." }
 ```
 
 Creating a new program does not invalidate existing active cards — they remain bound to the program they were created under.
 
 **`GET /loyalty/programs/{vendorId}`** — Get the current (newest) loyalty program for a vendor. Returns `404` if none exists.
+
+**`PATCH /loyalty/programs/{programId}`** — Archive or restore a program (Bearer, owner only). Archived programs stop issuing new cards; existing active cards can still be stamped and redeemed.
+
+```json
+// Request
+{ "active": false }
+
+// Response 200
+{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "active": false, "createdAt": "..." }
+```
+
+Returns `403` if the authenticated user does not own the vendor, `404` if the program does not exist.
+
+**`GET /loyalty/programs/{vendorId}/stats`** — Get card counts for the vendor's current (newest) program (Bearer, owner only). Returns all-zero counts if no program exists.
+
+```json
+// Response 200
+{ "activeCount": 3, "redeemableCount": 1, "redeemedCount": 12 }
+```
 
 **`GET /loyalty/cards/mine`** — Get the authenticated customer's loyalty cards. Optional filters:
 - `?vendorId=<uuid>` — limit to one vendor
@@ -236,6 +256,6 @@ Migrations live in `src/main/resources/db/migration/`. Flyway applies them at st
 | `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |
 | `user_roles` | Join table linking users to their roles (`CUSTOMER`, `BUSINESS`). A user always has at least one role; new accounts are seeded with `CUSTOMER`. |
 | `check_ins` | One row per check-in. `qr_jti` has a `UNIQUE` constraint to prevent replay attacks. `expires_at` mirrors the JWT `exp` claim. |
-| `loyalty_programs` | One row per program per vendor. Multiple programs can exist; the newest (by `created_at`) is the active one. Stores only `goal_count`. |
+| `loyalty_programs` | One row per program per vendor. Multiple programs can exist; the newest (by `created_at`) is the current one. `is_active` (`BOOLEAN DEFAULT true`) controls whether new cards can be issued — archived programs (`is_active = false`) stop issuing new cards but allow existing ones to complete. |
 | `loyalty_cards` | One card per customer per program lifecycle. `status` is `active` → `redeemable` → `redeemed`. Cards are bound to the program at creation; a new card is created on the next check-in after a card becomes redeemable. |
 | `vendor_reviews` | Customer reviews for vendors. Each row stores `vendor_id`, `customer_id`, `rating` (1–5), and an optional `comment`. Multiple reviews per customer per vendor are allowed. |

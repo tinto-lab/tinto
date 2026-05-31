@@ -87,7 +87,7 @@ private struct LoyaltyCardTile: View {
                         .foregroundStyle(
                             isRedeemed
                                 ? Color.secondary.opacity(0.3)
-                                : (index < card.stampCount ? Color.ghibliSky : Color.secondary.opacity(0.4))
+                                : (index < card.stampCount ? Color.ghibliInk : Color.secondary.opacity(0.4))
                         )
                 }
             }
@@ -125,7 +125,7 @@ private struct LoyaltyCardTile: View {
             }
         }
         .aspectRatio(1.586, contentMode: .fit)
-        .background(isRedeemed ? Color.ghibliSurface.opacity(0.6) : Color.ghibliSurface)
+        .background(isRedeemed ? Color.ghibliBackground.opacity(0.6) : Color.ghibliBackground)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: Color.ghibliInk.opacity(isRedeemed ? 0.04 : 0.08), radius: 8, x: 0, y: 4)
     }
@@ -178,11 +178,11 @@ private struct SlideToRedeemBar: View {
                         ProgressView()
                             .tint(.white)
                             .frame(width: thumbWidth, height: barHeight)
-                            .background(Color.ghibliSky)
+                            .background(Color.ghibliInk)
                             .clipShape(Capsule())
                     } else {
                         RoundedRectangle(cornerRadius: barHeight / 2)
-                            .fill(Color.ghibliSky)
+                            .fill(Color.ghibliInk)
                             .frame(width: thumbWidth, height: barHeight)
                             .overlay {
                                 Image(systemName: "chevron.right.2")

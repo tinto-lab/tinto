@@ -76,7 +76,7 @@ struct CheckInSheetView: View {
             if checkInSucceeded {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 72))
-                    .foregroundStyle(Color.ghibliForest)
+                    .foregroundStyle(Color.ghibliInk)
                     .transition(.scale.combined(with: .opacity))
 
                 Text("Checked In!")
@@ -85,7 +85,7 @@ struct CheckInSheetView: View {
             } else {
                 Image(systemName: "checkmark.seal")
                     .font(.system(size: 56))
-                    .foregroundStyle(Color.ghibliForest)
+                    .foregroundStyle(Color.ghibliInk)
 
                 VStack(spacing: 8) {
                     Text("Check in at")
@@ -99,7 +99,7 @@ struct CheckInSheetView: View {
                 if let error = errorMessage {
                     Text(error)
                         .font(.footnote)
-                        .foregroundStyle(Color.ghibliTerracotta)
+                        .foregroundStyle(Color.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -292,18 +292,12 @@ struct ScanView: View {
 
     private func postCheckIn(token: String) async throws {
         guard let url = URL(string: "\(Config.baseURL)/check-in") else { return }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let authToken = AuthTokenStore.shared.token {
-            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
-        }
-        request.httpBody = try JSONEncoder().encode(["qrToken": token])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            let message = (try? JSONDecoder().decode([String: String].self, from: data))?["message"]
-                ?? "Check-in failed. Please try again."
-            throw CheckInError.server(message)
+        struct Body: Encodable { let qrToken: String }
+        let json = try JSONEncoder().encode(Body(qrToken: token))
+        do {
+            _ = try await APIClient.shared.post(url, json: json)
+        } catch let error as APIClient.APIError {
+            throw CheckInError.server(error.message)
         }
     }
 
@@ -312,15 +306,12 @@ struct ScanView: View {
               let url = URL(string: "\(Config.baseURL)/vendors/\(id)") else {
             throw CheckInError.invalidToken
         }
-        var request = URLRequest(url: url)
-        if let authToken = AuthTokenStore.shared.token {
-            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
-        }
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+        do {
+            let data = try await APIClient.shared.get(url)
+            return try JSONDecoder().decode(Cafe.self, from: data)
+        } catch {
             throw CheckInError.failed
         }
-        return try JSONDecoder().decode(Cafe.self, from: data)
     }
 }
 

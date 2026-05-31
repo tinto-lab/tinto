@@ -3,6 +3,7 @@ import CoreLocation
 
 struct ExploreView: View {
     @State var viewModel = ExploreViewModel()
+    @State private var vmStore = CafeVMStore()
     @Environment(AppNavigationState.self) private var navigationState
     let userLocation: CLLocationCoordinate2D?
 
@@ -46,7 +47,7 @@ struct ExploreView: View {
                         Spacer()
                     } else if let error = viewModel.cafesError {
                         Spacer()
-                        Text(error).foregroundColor(.ghibliTerracotta)
+                        Text(error).foregroundColor(.secondary)
                         Spacer()
                     } else if viewModel.cafes.isEmpty {
                         Spacer()
@@ -71,9 +72,15 @@ struct ExploreView: View {
             .navigationDestination(for: ExploreDestination.self) { destination in
                 switch destination {
                 case .cafe(let cafe):
-                    CafeDetailView(cafe: cafe)
+                    CafeDetailView(cafe: cafe, loyaltyVM: vmStore.loyaltyVM(for: cafe.id), reviewVM: vmStore.reviewVM(for: cafe.id))
                 case .cafeAfterCheckIn(let cafe):
-                    CafeDetailView(cafe: cafe, showCelebration: true)
+                    CafeDetailView(cafe: cafe, showCelebration: true, loyaltyVM: vmStore.loyaltyVM(for: cafe.id), reviewVM: vmStore.reviewVM(for: cafe.id))
+                case .reviews(let cafe):
+                    ReviewsView(cafe: cafe, viewModel: vmStore.reviewVM(for: cafe.id))
+                case .loyaltyCard(let cafe):
+                    LoyaltyCardView(vendorId: cafe.id, cafeName: cafe.name, viewModel: vmStore.loyaltyVM(for: cafe.id))
+                case .writeReview(let cafe):
+                    WriteReviewView(vendorId: cafe.id, vendorName: cafe.name, viewModel: vmStore.reviewVM(for: cafe.id))
                 }
             }
             .task {
@@ -88,4 +95,5 @@ struct ExploreView: View {
 #Preview {
     ExploreView(userLocation: nil)
         .environment(AppNavigationState())
+        .environment(AuthTokenStore.shared)
 }

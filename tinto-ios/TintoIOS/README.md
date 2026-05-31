@@ -39,13 +39,15 @@ static let baseURL = "http://<your-host>:8080"
 ```
 TintoIOS/
 ├── TintoIOSApp.swift                  # App entry point
-├── AppNavigationState.swift           # Shared nav state: selectedTab + explorePath
+├── AppNavigationState.swift           # Shared nav state: selectedTab + explorePath + vendorManagementPath
 ├── AuthenticationService.swift        # Google Sign-In + backend auth
 ├── AuthTokenStore.swift               # JWT storage
+├── APIClient.swift                    # Shared HTTP client (get/post/patch) + JSONDecoder.api
+├── CafeVMStore.swift                  # Per-cafe VM cache (LoyaltyCardViewModel + ReviewViewModel)
 ├── Config.swift                       # Base URL config (simulator vs device)
 ├── Color+Ghibli.swift                 # Ghibli-themed color palette extension
 ├── Views/
-│   ├── AppView.swift                  # Root tab view (programmatic tab selection)
+│   ├── AppView.swift                  # Root tab view — Customer: Explore/Scan/Profile; Business: Vendors/QRCode/Profile
 │   ├── ProfileView.swift              # Sign-in / account / role switching
 │   ├── ExploreView.swift              # Cafe browsing + navigation stack
 │   ├── CafeDetailView.swift           # Cafe detail + action buttons (Write a Review, My Loyalty Card) + review row
@@ -54,21 +56,26 @@ TintoIOS/
 │   ├── WriteReviewView.swift          # Sheet: star picker + comment + submit
 │   ├── ConfettiView.swift             # CAEmitterLayer confetti burst
 │   ├── ScanView.swift                 # QR scan + check-in (Customer only)
-│   ├── QRCodeView.swift               # QR code display + loyalty program mgmt (Business only)
+│   ├── QRCodeView.swift               # QR code display + refresh (Business only)
+│   ├── VendorManagementView.swift     # Vendor list (Business only — replaces Explore tab)
+│   ├── VendorDetailView.swift         # Program setup, archive/restore, card stats per vendor
 │   └── CardView.swift                 # Reusable card component
 ├── ViewModels/
 │   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
 │   ├── ExploreViewModel.swift         # Cafe list state
 │   ├── ProfileViewModel.swift         # Role management (add role)
-│   ├── QRCodeViewModel.swift          # QR token fetching + loyalty program management
+│   ├── QRCodeViewModel.swift          # QR token fetching + auto-refresh
 │   ├── LoyaltyCardViewModel.swift     # Loyalty card loading + redeem action
-│   └── ReviewViewModel.swift          # Review summary, list fetching, submit
+│   ├── ReviewViewModel.swift          # Review summary, list fetching, submit
+│   ├── VendorManagementViewModel.swift # Owned vendor list
+│   └── VendorDetailViewModel.swift    # Program CRUD, archive/restore, stats
 └── Models/
     ├── User.swift
     ├── Cafe.swift
     ├── Vendor.swift
-    ├── LoyaltyProgram.swift
+    ├── LoyaltyProgram.swift           # Includes active: Bool field
     ├── LoyaltyCard.swift
+    ├── ProgramStats.swift             # activeCount / redeemableCount / redeemedCount
     └── Review.swift                   # Review + ReviewSummary Codable structs
 ```
 
@@ -76,7 +83,7 @@ TintoIOS/
 
 MVVM with Swift's `@Observable` framework. Views inject view models via `@Environment`. All async work uses Swift concurrency (`async/await`).
 
-`AppNavigationState` is an `@Observable` class injected into the environment at the root. It owns the active tab (`selectedTab: AppTab`) and the Explore stack (`explorePath: [ExploreDestination]`), enabling cross-tab navigation — for example, a successful check-in on the Scan tab switches to the Explore tab and pushes the cafe's detail view.
+`AppNavigationState` is an `@Observable` class injected into the environment at the root. It owns the active tab (`selectedTab: AppTab`), the Explore stack (`explorePath: [ExploreDestination]`), and the Vendor Management stack (`vendorManagementPath: [VendorManagementDestination]`), enabling cross-tab navigation — for example, a successful check-in on the Scan tab switches to the Explore tab and pushes the cafe's detail view.
 
 ## Authentication
 
@@ -108,13 +115,19 @@ Server errors are decoded from the JSON response body and displayed directly —
 
 To generate test QR codes see the backend dev tools section.
 
+## Vendor Management (Business mode)
+
+The **Vendors tab** replaces the Explore tab when the active role is `BUSINESS`. It lists all vendors owned by the authenticated user (`GET /vendors/mine`). Tapping a vendor pushes `VendorDetailView`, which provides:
+
+- **Program setup** — create or update the loyalty program goal (posts to `POST /loyalty/programs`)
+- **Archive / Restore** — soft-close a program so no new cards are issued; existing active cards can still be stamped and redeemed (calls `PATCH /loyalty/programs/{programId}` with `{ "active": false/true }`)
+- **Card stats** — live counts of active, redeemable, and redeemed cards for the current program (`GET /loyalty/programs/{vendorId}/stats`)
+
 ## QR Code Display (Business mode)
 
 The **QR Code tab** is visible only when the active role is `BUSINESS`. It fetches the authenticated user's vendors from `GET /vendors/mine`, lets them select one from a dropdown (if they own more than one), then fetches a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code.
 
 Tokens are valid for 10 minutes. After each successful fetch, the app schedules a one-shot 9-minute timer to request a fresh token — keeping the displayed code valid without manual intervention. A manual **Refresh** button is also available.
-
-The tab also shows a **Loyalty Program** panel below the QR code displaying the current goal count. A **Set Program** / **Update** button opens a sheet with a stepper to set the check-in goal, which posts to `POST /loyalty/programs`.
 
 ## Loyalty Cards (Customer mode)
 

@@ -10,20 +10,13 @@ class ReviewViewModel {
     var isSubmitting = false
     var error: String?
 
-    private let decoder: JSONDecoder = {
-        let d = JSONDecoder()
-        d.keyDecodingStrategy = .convertFromSnakeCase
-        d.dateDecodingStrategy = .iso8601
-        return d
-    }()
-
     func fetchSummary(vendorId: UUID) async {
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews/summary") else { return }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            summary = try decoder.decode(ReviewSummary.self, from: data)
+            let data = try await APIClient.shared.get(url)
+            summary = try JSONDecoder.api.decode(ReviewSummary.self, from: data)
         } catch {
-            // non-fatal: chip just won't show
+            // non-fatal: summary chip just won't show
         }
     }
 
@@ -33,33 +26,21 @@ class ReviewViewModel {
         defer { isLoading = false }
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews") else { return }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            reviews = try decoder.decode([Review].self, from: data)
+            let data = try await APIClient.shared.get(url)
+            reviews = try JSONDecoder.api.decode([Review].self, from: data)
         } catch {
             self.error = error.localizedDescription
         }
     }
 
     func submitReview(vendorId: UUID, rating: Int, comment: String?) async -> Bool {
-        guard let token = AuthTokenStore.shared.token,
-              let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews")
-        else { return false }
-
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews") else { return false }
         isSubmitting = true
         defer { isSubmitting = false }
-
-        var body: [String: Any] = ["rating": rating]
-        if let comment, !comment.isEmpty { body["comment"] = comment }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-
+        struct Body: Encodable { let rating: Int; let comment: String? }
+        guard let json = try? JSONEncoder().encode(Body(rating: rating, comment: comment)) else { return false }
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 201 else { return false }
+            _ = try await APIClient.shared.post(url, json: json)
             await fetchReviews(vendorId: vendorId)
             await fetchSummary(vendorId: vendorId)
             return true

@@ -51,7 +51,7 @@ struct ProfileView: View {
                     if let roleError = profileViewModel.error {
                         Text(roleError)
                             .font(.caption)
-                            .foregroundStyle(Color.ghibliTerracotta)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
 
@@ -99,7 +99,7 @@ struct ProfileView: View {
             VStack(spacing: 12) {
                 Image(systemName: "cup.and.saucer.fill")
                     .font(.system(size: 72))
-                    .foregroundStyle(Color.ghibliAmber)
+                    .foregroundStyle(Color.ghibliSubtle)
 
                 Text("Tinto")
                     .font(.system(size: 40, weight: .bold))
@@ -125,7 +125,7 @@ struct ProfileView: View {
                 if let errorMessage = authViewModel.errorMessage {
                     Text(errorMessage)
                         .font(.caption)
-                        .foregroundStyle(Color.ghibliTerracotta)
+                        .foregroundStyle(Color.secondary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .background(Color.ghibliSand)
@@ -148,7 +148,7 @@ struct ProfileView: View {
                     .ignoresSafeArea()
                 ProgressView()
                     .scaleEffect(1.5)
-                    .tint(.ghibliForest)
+                    .tint(.ghibliInk)
             }
         }
     }

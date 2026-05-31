@@ -28,14 +28,14 @@ src/main/kotlin/tinto/
 │                  #                   CheckInResource, LoyaltyResource, VendorReviewResource
 ├── model/         # Plain data classes: User, Vendor, Role (enum),
 │                  #                     LoyaltyProgram, LoyaltyCard, LoyaltyCardStatus (enum),
-│                  #                     VendorReview, ReviewSummary, CreateReviewRequest
+│                  #                     ProgramStats, VendorReview, ReviewSummary, CreateReviewRequest
 └── DevDataSeeder  # Dev-only startup seeder (runs only in DEVELOPMENT launch mode)
 
 src/main/resources/
 ├── application.properties   # DB config, JWT config, auth provider client IDs
 ├── privateKey.pem           # RSA private key for signing JWTs (git-ignored, must be provisioned)
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
-└── db/migration/            # Flyway SQL migrations (V1–V8; no migration needed for programStartedAt — joined at query time)
+└── db/migration/            # Flyway SQL migrations (V1–V9; no migration needed for programStartedAt — joined at query time)
 ```
 
 ### Repository pattern
@@ -66,9 +66,11 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | GET | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
 | GET | `/vendors/{id}/qr-token` | Bearer | Generate signed QR JWT for owned vendor |
 | POST | `/vendors` | Bearer | Create a vendor |
-| POST | `/check-in` | Bearer | Validate QR JWT and record check-in (also stamps loyalty card) |
+| POST | `/check-in` | Bearer | Validate QR JWT and record check-in; stamps loyalty card (400 if program deactivated and customer has no existing card) |
 | POST | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
 | GET | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program for a vendor |
+| PATCH | `/loyalty/programs/{programId}` | Bearer (owner) | Archive or restore a program (`{ "active": false/true }`) |
+| GET | `/loyalty/programs/{vendorId}/stats` | Bearer (owner) | Card counts for the current program (`activeCount`, `redeemableCount`, `redeemedCount`) |
 | GET | `/loyalty/cards/mine` | Bearer | Get customer's loyalty cards (`?vendorId=` optional; `?status=active&status=redeemable` to filter — default returns all statuses including redeemed) |
 | POST | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed loyalty card |
 | GET | `/vendors/{vendorId}/reviews` | — | List reviews for a vendor (newest first) |
@@ -84,7 +86,7 @@ cd tinto-backend
 ./gradlew :scripts:generateQR # generate a test QR code PNG
 ```
 
-Tests use a real PostgreSQL container (Testcontainers). Each test class truncates relevant tables in `@BeforeEach`. Use `runTest` (not `runBlocking`) for coroutine setup in test classes.
+Tests use a real PostgreSQL container (Testcontainers). Each test class truncates relevant tables in `@BeforeEach`. Use `runBlocking` for `@BeforeEach` setup and `runTest` for async test bodies. Test classes: `AuthResourceTest`, `UserResourceTest`, `VendorResourceTest`, `LoyaltyResourceTest`, `CheckInResourceTest`.
 
 ---
 
@@ -98,15 +100,78 @@ Tests use a real PostgreSQL container (Testcontainers). Each test class truncate
 
 ```
 TintoIOS/
-├── Models/              # Cafe, User, Vendor, LoyaltyProgram, LoyaltyCard, Review — plain Codable structs
+├── Models/              # Cafe, User, Vendor, LoyaltyProgram, LoyaltyCard, ProgramStats, Review — plain Codable structs
 ├── ViewModels/          # AuthenticationViewModel, ExploreViewModel, ProfileViewModel,
-│                        # QRCodeViewModel, LoyaltyCardViewModel, ReviewViewModel
+│                        # QRCodeViewModel, LoyaltyCardViewModel, ReviewViewModel,
+│                        # VendorManagementViewModel, VendorDetailViewModel
 ├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView,
 │                        # CafeDetailView, LoyaltyCardView, ConfettiView,
-│                        # ReviewsView, WriteReviewView
-├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath
-├── AuthTokenStore       # Stores/retrieves the Tinto JWT from UserDefaults
+│                        # ReviewsView, WriteReviewView, CardView,
+│                        # VendorManagementView, VendorDetailView
+├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath + vendorManagementPath
+├── AuthTokenStore       # @Observable JWT store (UserDefaults-backed); injected via @Environment(AuthTokenStore.self)
+├── APIClient            # Shared HTTP client — use APIClient.shared.get/post/patch; never call URLSession directly
+├── CafeVMStore          # Keyed VM cache owned by ExploreView; provides stable LoyaltyCardViewModel /
+│                        # ReviewViewModel instances per cafe UUID so back-navigation reuses existing VMs
 ├── AuthenticationService  # Google Sign-In → backend login flow
+├── Color+Ghibli         # Four-color palette: ghibliInk, ghibliSubtle, ghibliSand, ghibliBackground
 └── Config               # baseURL (localhost:8080 for simulator, Bonjour hostname for device)
 ```
+
+### HTTP client
+
+All network requests go through `APIClient.shared`. It automatically injects the Bearer token and throws `APIClient.APIError` on non-2xx responses (with the server's `message` field if available). Never call `URLSession` directly in a ViewModel — always use `APIClient`.
+
+Use `JSONDecoder.api` (defined in `APIClient.swift`) for models that use snake_case keys and ISO 8601 dates (`LoyaltyCard`, `LoyaltyProgram`, `ProgramStats`, `Review`, `ReviewSummary`). Use a plain `JSONDecoder()` for models that define their own `CodingKeys` (`Cafe`, `Vendor`, `User`).
+
+`APIClient` exposes `get`, `post`, and `patch` methods. All three inject the Bearer token automatically.
+
+### Navigation
+
+All navigation within the Explore tab goes through `AppNavigationState.explorePath` as `ExploreDestination` values. The five cases are:
+
+```swift
+enum ExploreDestination: Hashable {
+    case cafe(Cafe)
+    case cafeAfterCheckIn(Cafe)
+    case reviews(Cafe)
+    case loyaltyCard(Cafe)
+    case writeReview(Cafe)
+}
+```
+
+`ExploreView` owns the `navigationDestination` handler for all five. `CafeDetailView` uses `NavigationLink(value: ExploreDestination.reviews(cafe))` etc. — never implicit destination-based NavigationLinks. Do not add new destinations without adding a case here first.
+
+The Vendor Management tab uses a parallel path: `AppNavigationState.vendorManagementPath` as `VendorManagementDestination` values (currently one case: `.vendorDetail(Vendor)`). `VendorManagementView` owns the `navigationDestination` handler.
+
+### Tab structure
+
+`AppView` renders tabs conditionally by `authViewModel.activeRole`:
+- **Customer**: Explore · Scan · Profile
+- **Business**: Vendors · QR Code · Profile
+
+The Vendors tab (`VendorManagementView`) replaces Explore for business users. `QRCodeView` now only displays the QR code and handles refresh — program management has moved to `VendorDetailView`.
+
+### ViewModel ownership
+
+`CafeDetailView` receives `loyaltyVM: LoyaltyCardViewModel` and `reviewVM: ReviewViewModel` as `let` parameters — it does not create them. Both come from `CafeVMStore` (held by `ExploreView`), keyed by `cafe.id`, so the same VM instance survives back-navigation. Do not add `@State var someVM = SomeViewModel()` inside `CafeDetailView` or its descendants.
+
+`VendorDetailView` creates its own `VendorDetailViewModel` via `@State` in its `init` — this is intentional since vendor detail is always pushed fresh from the vendor list.
+
+### Auth state in views
+
+`AuthTokenStore` is `@Observable` and injected at the root via `.environment(AuthTokenStore.shared)`. Views that need to gate UI on auth (e.g. showing "My Loyalty Card") use `@Environment(AuthTokenStore.self) private var authTokenStore` and check `authTokenStore.token`. Do not call `AuthTokenStore.shared.token` directly inside a View body.
+
+### Color palette
+
+Only four colors are defined in `Color+Ghibli.swift`. Use only these:
+
+| Token | Role |
+|---|---|
+| `ghibliInk` | Primary text, interactive fills (buttons, stamps, slide thumb) |
+| `ghibliSubtle` | Secondary text, muted icons, star ratings, capsule borders |
+| `ghibliSand` | Input/search bar fill, slide-to-redeem track |
+| `ghibliBackground` | Page and card backgrounds |
+
+Do not introduce new color tokens. Map any new UI element to one of these four.
 
