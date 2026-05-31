@@ -58,7 +58,8 @@ TintoIOS/
 │   ├── ScanView.swift                 # QR scan + check-in (Customer only)
 │   ├── QRCodeView.swift               # QR code display + refresh (Business only)
 │   ├── VendorManagementView.swift     # Vendor list (Business only — replaces Explore tab)
-│   ├── VendorDetailView.swift         # Program setup, archive/restore, card stats per vendor
+│   ├── CreateVendorView.swift         # Form to register a new venue (name, contact, location)
+│   ├── VendorDetailView.swift         # All loyalty programs for a vendor; per-program stats, archive/restore, create new program
 │   └── CardView.swift                 # Reusable card component
 ├── ViewModels/
 │   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
@@ -68,12 +69,13 @@ TintoIOS/
 │   ├── LoyaltyCardViewModel.swift     # Loyalty card loading + redeem action
 │   ├── ReviewViewModel.swift          # Review summary, list fetching, submit
 │   ├── VendorManagementViewModel.swift # Owned vendor list
-│   └── VendorDetailViewModel.swift    # Program CRUD, archive/restore, stats
+│   ├── VendorDetailViewModel.swift    # Program list, archive/restore, per-program stats map
+│   └── CreateVendorViewModel.swift   # Vendor creation form state + CoreLocation
 └── Models/
     ├── User.swift
     ├── Cafe.swift
-    ├── Vendor.swift
-    ├── LoyaltyProgram.swift           # Includes active: Bool field
+    ├── Vendor.swift                   # id, name + optional address/country/email/phoneNumber/instagramUrl/lat/lon
+    ├── LoyaltyProgram.swift           # id, vendorId, goalCount, active, createdAt
     ├── LoyaltyCard.swift
     ├── ProgramStats.swift             # activeCount / redeemableCount / redeemedCount
     └── Review.swift                   # Review + ReviewSummary Codable structs
@@ -117,11 +119,16 @@ To generate test QR codes see the backend dev tools section.
 
 ## Vendor Management (Business mode)
 
-The **Vendors tab** replaces the Explore tab when the active role is `BUSINESS`. It lists all vendors owned by the authenticated user (`GET /vendors/mine`). Tapping a vendor pushes `VendorDetailView`, which provides:
+The **Vendors tab** replaces the Explore tab when the active role is `BUSINESS`. It lists all vendors owned by the authenticated user (`GET /vendors/mine`). A `+` toolbar button (and a CTA on the empty state) opens `CreateVendorView`, a form for registering a new venue — name (required), Instagram URL, email, phone, address, country, and optional GPS location via `CLLocationManager`. On save it calls `POST /vendors` and navigates directly into the new vendor's detail.
 
-- **Program setup** — create or update the loyalty program goal (posts to `POST /loyalty/programs`)
-- **Archive / Restore** — soft-close a program so no new cards are issued; existing active cards can still be stamped and redeemed (calls `PATCH /loyalty/programs/{programId}` with `{ "active": false/true }`)
-- **Card stats** — live counts of active, redeemable, and redeemed cards for the current program (`GET /loyalty/programs/{vendorId}/stats`)
+Tapping a vendor pushes `VendorDetailView`, which shows all loyalty programs for that vendor (fetched from `GET /loyalty/programs/{vendorId}/all`), newest first. Each program row shows:
+
+- Goal count and creation date
+- Active / Archived badge
+- Per-program card counts (active, redeemable, redeemed) from `GET /loyalty/programs/{programId}/stats`
+- Archive or Restore inline button (`PATCH /loyalty/programs/{programId}`)
+
+A `+` toolbar button opens a sheet to create a new program (`POST /loyalty/programs`). Creating a new program never modifies an existing one — each program is immutable once created.
 
 ## QR Code Display (Business mode)
 

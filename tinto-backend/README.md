@@ -161,7 +161,9 @@ Creating a new program does not invalidate existing active cards — they remain
 
 Returns `403` if the authenticated user does not own the vendor, `404` if the program does not exist.
 
-**`GET /loyalty/programs/{vendorId}/stats`** — Get card counts for the vendor's current (newest) program (Bearer, owner only). Returns all-zero counts if no program exists.
+**`GET /loyalty/programs/{vendorId}/all`** — List all loyalty programs for a vendor, newest first (Bearer, owner only). Returns an empty array if none exist.
+
+**`GET /loyalty/programs/{programId}/stats`** — Get card counts for a specific program by its ID (Bearer, owner only). Returns `404` if the program does not exist.
 
 ```json
 // Response 200

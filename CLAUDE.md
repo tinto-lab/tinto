@@ -69,8 +69,9 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | POST | `/check-in` | Bearer | Validate QR JWT and record check-in; stamps loyalty card (400 if program deactivated and customer has no existing card) |
 | POST | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
 | GET | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program for a vendor |
+| GET | `/loyalty/programs/{vendorId}/all` | Bearer (owner) | List all loyalty programs for a vendor, newest first |
 | PATCH | `/loyalty/programs/{programId}` | Bearer (owner) | Archive or restore a program (`{ "active": false/true }`) |
-| GET | `/loyalty/programs/{vendorId}/stats` | Bearer (owner) | Card counts for the current program (`activeCount`, `redeemableCount`, `redeemedCount`) |
+| GET | `/loyalty/programs/{programId}/stats` | Bearer (owner) | Card counts for a specific program (`activeCount`, `redeemableCount`, `redeemedCount`) |
 | GET | `/loyalty/cards/mine` | Bearer | Get customer's loyalty cards (`?vendorId=` optional; `?status=active&status=redeemable` to filter — default returns all statuses including redeemed) |
 | POST | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed loyalty card |
 | GET | `/vendors/{vendorId}/reviews` | — | List reviews for a vendor (newest first) |
@@ -103,11 +104,12 @@ TintoIOS/
 ├── Models/              # Cafe, User, Vendor, LoyaltyProgram, LoyaltyCard, ProgramStats, Review — plain Codable structs
 ├── ViewModels/          # AuthenticationViewModel, ExploreViewModel, ProfileViewModel,
 │                        # QRCodeViewModel, LoyaltyCardViewModel, ReviewViewModel,
-│                        # VendorManagementViewModel, VendorDetailViewModel
+│                        # VendorManagementViewModel, VendorDetailViewModel,
+│                        # CreateVendorViewModel
 ├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView,
 │                        # CafeDetailView, LoyaltyCardView, ConfettiView,
 │                        # ReviewsView, WriteReviewView, CardView,
-│                        # VendorManagementView, VendorDetailView
+│                        # VendorManagementView, VendorDetailView, CreateVendorView
 ├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath + vendorManagementPath
 ├── AuthTokenStore       # @Observable JWT store (UserDefaults-backed); injected via @Environment(AuthTokenStore.self)
 ├── APIClient            # Shared HTTP client — use APIClient.shared.get/post/patch; never call URLSession directly
@@ -142,7 +144,7 @@ enum ExploreDestination: Hashable {
 
 `ExploreView` owns the `navigationDestination` handler for all five. `CafeDetailView` uses `NavigationLink(value: ExploreDestination.reviews(cafe))` etc. — never implicit destination-based NavigationLinks. Do not add new destinations without adding a case here first.
 
-The Vendor Management tab uses a parallel path: `AppNavigationState.vendorManagementPath` as `VendorManagementDestination` values (currently one case: `.vendorDetail(Vendor)`). `VendorManagementView` owns the `navigationDestination` handler.
+The Vendor Management tab uses a parallel path: `AppNavigationState.vendorManagementPath` as `VendorManagementDestination` values (two cases: `.vendorDetail(Vendor)` and `.createVendor`). `VendorManagementView` owns the `navigationDestination` handler for both.
 
 ### Tab structure
 
@@ -156,7 +158,7 @@ The Vendors tab (`VendorManagementView`) replaces Explore for business users. `Q
 
 `CafeDetailView` receives `loyaltyVM: LoyaltyCardViewModel` and `reviewVM: ReviewViewModel` as `let` parameters — it does not create them. Both come from `CafeVMStore` (held by `ExploreView`), keyed by `cafe.id`, so the same VM instance survives back-navigation. Do not add `@State var someVM = SomeViewModel()` inside `CafeDetailView` or its descendants.
 
-`VendorDetailView` creates its own `VendorDetailViewModel` via `@State` in its `init` — this is intentional since vendor detail is always pushed fresh from the vendor list.
+`VendorDetailView` creates its own `VendorDetailViewModel` via `@State` in its `init` — this is intentional since vendor detail is always pushed fresh from the vendor list. `CreateVendorView` creates its own `CreateVendorViewModel` via `@State` for the same reason.
 
 ### Auth state in views
 

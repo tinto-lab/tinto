@@ -110,8 +110,9 @@ Add a role to the user's account (Bearer token required, own account only).
 |--------|------|------|-------------|
 | `POST` | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
 | `GET` | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program |
+| `GET` | `/loyalty/programs/{vendorId}/all` | Bearer (owner) | List all loyalty programs for a vendor, newest first |
 | `PATCH` | `/loyalty/programs/{programId}` | Bearer (owner) | Archive or restore a program (`{ "active": false/true }`) |
-| `GET` | `/loyalty/programs/{vendorId}/stats` | Bearer (owner) | Card counts for the current program |
+| `GET` | `/loyalty/programs/{programId}/stats` | Bearer (owner) | Card counts for a specific program (`activeCount`, `redeemableCount`, `redeemedCount`) |
 | `GET` | `/loyalty/cards/mine` | Bearer | Get the customer's loyalty cards (`?vendorId=` to filter by vendor; `?status=active&status=redeemable` to filter by status — default returns all including redeemed) |
 | `POST` | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed loyalty card |
 
@@ -206,7 +207,7 @@ open qr-checkin.png
 
 ### Vendor Management (Business mode)
 
-The Vendors tab (visible in Business mode) lists all owned venues. Tapping one opens a detail screen where the owner can set up or update the loyalty program goal, archive/restore the program, and see live card counts (active, redeemable, redeemed) for the current program.
+The Vendors tab (visible in Business mode) lists all owned venues. A `+` toolbar button (and a CTA on the empty state) opens a form to register a new venue — name, optional Instagram URL, email, phone, address, country, and GPS location. Tapping a venue opens `VendorDetailView`, which lists all loyalty programs for that vendor (newest first). Each program row shows its goal count, creation date, active/archived badge, per-program card counts (active, redeemable, redeemed), and an Archive/Restore button. A `+` toolbar button creates a new program with a custom check-in goal — creating a new program never modifies an existing one.
 
 ### QR Code Display (Business mode)
 
