@@ -18,6 +18,7 @@ class LoyaltyProgramRepository {
         id = row.getUUID("id"),
         vendorId = row.getUUID("vendor_id"),
         goalCount = row.getInteger("goal_count"),
+        active = row.getBoolean("is_active"),
         createdAt = row.getOffsetDateTime("created_at"),
     )
 
@@ -32,6 +33,20 @@ class LoyaltyProgramRepository {
         val rows = client.preparedQuery(
             "SELECT * FROM loyalty_programs WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 1"
         ).execute(Tuple.of(vendorId)).awaitSuspending()
+        return rows.firstOrNull()?.let { rowToProgram(it) }
+    }
+
+    suspend fun findById(programId: UUID): LoyaltyProgram? {
+        val rows = client.preparedQuery(
+            "SELECT * FROM loyalty_programs WHERE id = $1"
+        ).execute(Tuple.of(programId)).awaitSuspending()
+        return rows.firstOrNull()?.let { rowToProgram(it) }
+    }
+
+    suspend fun setActive(programId: UUID, isActive: Boolean): LoyaltyProgram? {
+        val rows = client.preparedQuery(
+            "UPDATE loyalty_programs SET is_active = $2 WHERE id = $1 RETURNING *"
+        ).execute(Tuple.of(programId, isActive)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToProgram(it) }
     }
 }

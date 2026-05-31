@@ -3,9 +3,11 @@ package tinto.http
 import io.quarkus.security.Authenticated
 import jakarta.inject.Inject
 import jakarta.ws.rs.BadRequestException
+import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.NotFoundException
+import jakarta.ws.rs.PATCH
 import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.PathParam
@@ -20,6 +22,7 @@ import tinto.db.VendorRepository
 import tinto.model.LoyaltyCard
 import tinto.model.LoyaltyCardStatus
 import tinto.model.LoyaltyProgram
+import tinto.model.ProgramStats
 import java.util.UUID
 
 @Path("/loyalty")
@@ -91,6 +94,40 @@ class LoyaltyResource {
         if (card.status != LoyaltyCardStatus.redeemable) throw BadRequestException("Card is not redeemable")
         return loyaltyCardRepository.updateStatus(cardId, "redeemed")
     }
+
+    @PATCH
+    @Authenticated
+    @Path("programs/{programId}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun setProgramActive(
+        @PathParam("programId") programId: UUID,
+        @Context sc: SecurityContext,
+        body: SetProgramActiveRequest,
+    ): LoyaltyProgram {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val program = loyaltyProgramRepository.findById(programId) ?: throw NotFoundException()
+        val vendor = vendorRepository.findById(program.vendorId) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        return loyaltyProgramRepository.setActive(programId, body.active) ?: throw NotFoundException()
+    }
+
+    @GET
+    @Authenticated
+    @Path("programs/{vendorId}/stats")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun getProgramStats(
+        @PathParam("vendorId") vendorId: UUID,
+        @Context sc: SecurityContext,
+    ): ProgramStats {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val vendor = vendorRepository.findById(vendorId) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        val program = loyaltyProgramRepository.findLatestByVendor(vendorId)
+            ?: return ProgramStats(0, 0, 0)
+        return loyaltyCardRepository.countByVendorAndProgram(vendorId, program.id)
+    }
 }
 
 data class CreateProgramRequest(val vendorId: UUID, val goalCount: Int)
+data class SetProgramActiveRequest(val active: Boolean)

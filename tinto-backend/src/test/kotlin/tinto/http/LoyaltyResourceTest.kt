@@ -4,6 +4,7 @@ import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
 import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
 import io.vertx.mutiny.sqlclient.Tuple
@@ -31,8 +32,8 @@ class LoyaltyResourceTest {
     @Inject lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
     @Inject lateinit var loyaltyCardRepository: LoyaltyCardRepository
 
-    private val customerId = UUID.fromString("00000000-0000-0000-0000-000000000001")
-    private val ownerId    = UUID.fromString("00000000-0000-0000-0000-000000000002")
+    private val customerId      = UUID.fromString("00000000-0000-0000-0000-000000000001")
+    private val ownerId         = UUID.fromString("00000000-0000-0000-0000-000000000002")
     private val otherCustomerId = UUID.fromString("00000000-0000-0000-0000-000000000003")
 
     private lateinit var program: LoyaltyProgram
@@ -152,5 +153,117 @@ class LoyaltyResourceTest {
             .`when`().post("/loyalty/cards/${redeemableCard.id}/redeem")
             .then()
             .statusCode(403)
+    }
+
+    // --- PATCH /loyalty/programs/{programId} ---
+
+    @Test
+    fun `PATCH programs returns 401 without authentication`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"active":false}""")
+            .`when`().patch("/loyalty/programs/${program.id}")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `PATCH programs owner can archive active program`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"active":false}""")
+            .`when`().patch("/loyalty/programs/${program.id}")
+            .then()
+            .statusCode(200)
+            .body("active", `is`(false))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `PATCH programs owner can restore archived program`() {
+        runBlocking { loyaltyProgramRepository.setActive(program.id, false) }
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"active":true}""")
+            .`when`().patch("/loyalty/programs/${program.id}")
+            .then()
+            .statusCode(200)
+            .body("active", `is`(true))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000001")
+    fun `PATCH programs returns 403 when user does not own the vendor`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"active":false}""")
+            .`when`().patch("/loyalty/programs/${program.id}")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `PATCH programs returns 404 for non-existent program`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"active":false}""")
+            .`when`().patch("/loyalty/programs/${UUID.randomUUID()}")
+            .then()
+            .statusCode(404)
+    }
+
+    // --- GET /loyalty/programs/{vendorId}/stats ---
+
+    @Test
+    fun `GET program stats returns 401 without authentication`() {
+        given()
+            .`when`().get("/loyalty/programs/${program.vendorId}/stats")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `GET program stats returns correct counts`() {
+        given()
+            .`when`().get("/loyalty/programs/${program.vendorId}/stats")
+            .then()
+            .statusCode(200)
+            .body("activeCount",     `is`(1))
+            .body("redeemableCount", `is`(1))
+            .body("redeemedCount",   `is`(1))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `GET program stats returns zeros when vendor has no program`() {
+        val emptyVendor = runBlocking { vendorRepository.save(ownerId, "Empty Cafe") }
+        given()
+            .`when`().get("/loyalty/programs/${emptyVendor.id}/stats")
+            .then()
+            .statusCode(200)
+            .body("activeCount",     `is`(0))
+            .body("redeemableCount", `is`(0))
+            .body("redeemedCount",   `is`(0))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000001")
+    fun `GET program stats returns 403 when user does not own the vendor`() {
+        given()
+            .`when`().get("/loyalty/programs/${program.vendorId}/stats")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
+    fun `GET program stats returns 404 for non-existent vendor`() {
+        given()
+            .`when`().get("/loyalty/programs/${UUID.randomUUID()}/stats")
+            .then()
+            .statusCode(404)
     }
 }

@@ -7,5 +7,6 @@ data class LoyaltyProgram(
     val id: UUID,
     val vendorId: UUID,
     val goalCount: Int,
+    val active: Boolean,
     val createdAt: OffsetDateTime,
 )

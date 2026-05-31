@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.inject.Inject
+import jakarta.ws.rs.core.Response
 import tinto.db.CheckInRepository
 import tinto.db.LoyaltyCardRepository
 import tinto.db.LoyaltyProgramRepository
@@ -37,15 +38,27 @@ class CheckInService {
         val jti    = payload["jti"]?.asText() ?: throw missingClaims()
         val cafeId = (payload["cafeId"] ?: payload["sub"])?.asText() ?: throw missingClaims()
         val exp    = Instant.ofEpochSecond(payload["exp"]?.asLong() ?: throw missingClaims())
+        val vendorId = UUID.fromString(cafeId)
+
+        // Reject before recording if program is deactivated and customer has no existing card.
+        val program = loyaltyProgramRepository.findLatestByVendor(vendorId)
+        if (program != null && !program.active) {
+            if (loyaltyCardRepository.findActive(userId, vendorId) == null) {
+                throw CheckInException("Loyalty program has been deactivated", Response.Status.BAD_REQUEST)
+            }
+        }
+
         checkInRepository.insert(userId, cafeId, jti, exp)
-        stampLoyaltyCard(userId, UUID.fromString(cafeId))
+        stampLoyaltyCard(userId, vendorId)
         return CheckInResponse(cafeId, Instant.now())
     }
 
     private suspend fun stampLoyaltyCard(userId: UUID, vendorId: UUID) {
         val program = loyaltyProgramRepository.findLatestByVendor(vendorId) ?: return
-        val card = loyaltyCardRepository.findActive(userId, vendorId)
-            ?: loyaltyCardRepository.create(userId, vendorId, program)
+        val existingCard = loyaltyCardRepository.findActive(userId, vendorId)
+        // Skip issuing a new card if the program was deactivated between the pre-check and here.
+        if (existingCard == null && !program.active) return
+        val card = existingCard ?: loyaltyCardRepository.create(userId, vendorId, program)
         val updated = loyaltyCardRepository.incrementAndGet(card.id)
         if (updated.stampCount >= updated.goalCount) {
             loyaltyCardRepository.updateStatus(card.id, "redeemable")

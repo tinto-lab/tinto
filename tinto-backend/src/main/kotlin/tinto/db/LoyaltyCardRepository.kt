@@ -8,6 +8,7 @@ import jakarta.inject.Inject
 import tinto.model.LoyaltyCard
 import tinto.model.LoyaltyCardStatus
 import tinto.model.LoyaltyProgram
+import tinto.model.ProgramStats
 import java.util.UUID
 
 @ApplicationScoped
@@ -99,5 +100,24 @@ class LoyaltyCardRepository {
             "$selectWithGoal WHERE lc.id = $1"
         ).execute(Tuple.of(cardId)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToCard(it) }
+    }
+
+    suspend fun countByVendorAndProgram(vendorId: UUID, programId: UUID): ProgramStats {
+        val rows = client.preparedQuery(
+            """
+            SELECT
+              COUNT(*) FILTER (WHERE status = 'active')     AS active_count,
+              COUNT(*) FILTER (WHERE status = 'redeemable') AS redeemable_count,
+              COUNT(*) FILTER (WHERE status = 'redeemed')   AS redeemed_count
+            FROM loyalty_cards
+            WHERE vendor_id = $1 AND program_id = $2
+            """.trimIndent()
+        ).execute(Tuple.of(vendorId, programId)).awaitSuspending()
+        val row = rows.first()
+        return ProgramStats(
+            activeCount = row.getLong("active_count"),
+            redeemableCount = row.getLong("redeemable_count"),
+            redeemedCount = row.getLong("redeemed_count"),
+        )
     }
 }
