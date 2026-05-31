@@ -67,6 +67,8 @@ struct ProfileView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.ghibliBackground.ignoresSafeArea())
         .navigationTitle("Profile")
         .confirmationDialog(
             "Add \(roleToConfirm?.displayName ?? "") role?",
@@ -141,6 +143,7 @@ struct ProfileView: View {
             }
             .padding(.bottom, 48)
         }
+        .background(Color.ghibliBackground.ignoresSafeArea())
         .navigationTitle("Sign In")
         .overlay {
             if authViewModel.isLoading {

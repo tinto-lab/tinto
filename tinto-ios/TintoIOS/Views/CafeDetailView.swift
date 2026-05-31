@@ -179,6 +179,7 @@ struct CafeDetailView: View {
         }
         .navigationTitle("Cafe Details")
         .navigationBarTitleDisplayMode(.inline)
+        .background(Color.ghibliBackground.ignoresSafeArea())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

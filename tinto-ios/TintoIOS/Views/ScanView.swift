@@ -194,6 +194,7 @@ struct ScanView: View {
                 }
             }
             .navigationTitle("Scan")
+            .background(Color.ghibliBackground.ignoresSafeArea())
             .sheet(item: $detectedToken) { token in
                 CheckInSheetView(
                     token: token,

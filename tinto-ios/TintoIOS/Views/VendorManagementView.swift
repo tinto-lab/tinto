@@ -41,10 +41,10 @@ struct VendorManagementView: View {
                     }
                     .listStyle(.insetGrouped)
                     .scrollContentBackground(.hidden)
-                    .background(Color.ghibliBackground)
                 }
             }
             .navigationTitle("My Vendors")
+            .background(Color.ghibliBackground.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {

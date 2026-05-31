@@ -12,15 +12,6 @@ struct ExploreView: View {
         NavigationStack(path: $navigationState.explorePath) {
             VStack {
                 HStack {
-                    Image(systemName: "globe")
-                    Text("Explore")
-                        .font(.title)
-                        .bold()
-                    Spacer()
-                }
-                .padding()
-
-                HStack {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(.ghibliSubtle)
                     TextField("Search cafes...", text: $viewModel.searchText)
@@ -83,6 +74,8 @@ struct ExploreView: View {
                     WriteReviewView(vendorId: cafe.id, vendorName: cafe.name, viewModel: vmStore.reviewVM(for: cafe.id))
                 }
             }
+            .navigationTitle("Explore")
+            .background(Color.ghibliBackground.ignoresSafeArea())
             .task {
                 if viewModel.cafes.isEmpty && !viewModel.isLoadingCafes {
                     await viewModel.loadCafes()

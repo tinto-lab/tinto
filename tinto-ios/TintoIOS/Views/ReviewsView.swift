@@ -47,6 +47,7 @@ struct ReviewsView: View {
             }
             .navigationTitle(cafe.name)
             .navigationBarTitleDisplayMode(.inline)
+            .background(Color.ghibliBackground.ignoresSafeArea())
             .task {
                 await viewModel.fetchReviews(vendorId: cafe.id)
             }

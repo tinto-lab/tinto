@@ -45,7 +45,7 @@ struct CreateVendorView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.ghibliBackground)
+        .background(Color.ghibliBackground.ignoresSafeArea())
         .navigationTitle("New Venue")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

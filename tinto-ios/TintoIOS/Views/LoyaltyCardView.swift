@@ -57,6 +57,7 @@ struct LoyaltyCardView: View {
         }
         .navigationTitle("Loyalty Card")
         .navigationBarTitleDisplayMode(.inline)
+        .background(Color.ghibliBackground.ignoresSafeArea())
         .task {
             await viewModel.load(vendorId: vendorId)
         }

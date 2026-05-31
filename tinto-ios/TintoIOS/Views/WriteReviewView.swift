@@ -76,6 +76,7 @@ struct WriteReviewView: View {
         .padding(.top)
         .navigationTitle("Write a Review")
         .navigationBarTitleDisplayMode(.inline)
+        .background(Color.ghibliBackground.ignoresSafeArea())
     }
 }
 
