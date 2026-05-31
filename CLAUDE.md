@@ -21,16 +21,21 @@ tinto/
 ```
 src/main/kotlin/tinto/
 ├── auth/          # AuthResource, AuthService, TokenVerifier (Google/Apple OAuth → Tinto JWT)
-├── db/            # Repositories: UserRepository, VendorRepository, CheckInRepository
-├── http/          # JAX-RS resources: AuthResource, UserResource, VendorResource, CheckInResource
-├── model/         # Plain data classes: User, Vendor, Role (enum)
+├── db/            # Repositories: UserRepository, VendorRepository, CheckInRepository,
+│                  #               LoyaltyProgramRepository, LoyaltyCardRepository,
+│                  #               VendorReviewRepository
+├── http/          # JAX-RS resources: AuthResource, UserResource, VendorResource,
+│                  #                   CheckInResource, LoyaltyResource, VendorReviewResource
+├── model/         # Plain data classes: User, Vendor, Role (enum),
+│                  #                     LoyaltyProgram, LoyaltyCard, LoyaltyCardStatus (enum),
+│                  #                     VendorReview, ReviewSummary, CreateReviewRequest
 └── DevDataSeeder  # Dev-only startup seeder (runs only in DEVELOPMENT launch mode)
 
 src/main/resources/
 ├── application.properties   # DB config, JWT config, auth provider client IDs
 ├── privateKey.pem           # RSA private key for signing JWTs (git-ignored, must be provisioned)
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
-└── db/migration/            # Flyway SQL migrations (V1–V5)
+└── db/migration/            # Flyway SQL migrations (V1–V8; no migration needed for programStartedAt — joined at query time)
 ```
 
 ### Repository pattern
@@ -47,7 +52,7 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 
 ### Dev seeding
 
-`DevDataSeeder` runs on startup in dev mode only. It upserts Wei Wang (`wwang107@gmail.com`, provider `GOOGLE`, providerId `104131235133765589482`) as a `BUSINESS` user and seeds 2 vendors owned by them. Skips if vendors table already has rows.
+`DevDataSeeder` runs on startup in dev mode only. It upserts a `BUSINESS` user, seeds 2 vendors owned by them, creates a loyalty program (goal: 5 check-ins) for "The Daily Grind", and seeds 5 sample reviews for that vendor. Skips if vendors table already has rows.
 
 ### API surface
 
@@ -61,7 +66,14 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | GET | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
 | GET | `/vendors/{id}/qr-token` | Bearer | Generate signed QR JWT for owned vendor |
 | POST | `/vendors` | Bearer | Create a vendor |
-| POST | `/check-in` | Bearer | Validate QR JWT and record check-in |
+| POST | `/check-in` | Bearer | Validate QR JWT and record check-in (also stamps loyalty card) |
+| POST | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
+| GET | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program for a vendor |
+| GET | `/loyalty/cards/mine` | Bearer | Get customer's loyalty cards (`?vendorId=` optional; `?status=active&status=redeemable` to filter — default returns all statuses including redeemed) |
+| POST | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed loyalty card |
+| GET | `/vendors/{vendorId}/reviews` | — | List reviews for a vendor (newest first) |
+| GET | `/vendors/{vendorId}/reviews/summary` | — | Average rating + total count |
+| POST | `/vendors/{vendorId}/reviews` | Bearer | Submit a review (rating 1–5, optional comment) |
 
 ### Running & testing
 
@@ -72,7 +84,7 @@ cd tinto-backend
 ./gradlew :scripts:generateQR # generate a test QR code PNG
 ```
 
-Tests use a real PostgreSQL container (Testcontainers). Each test class truncates relevant tables in `@BeforeEach`.
+Tests use a real PostgreSQL container (Testcontainers). Each test class truncates relevant tables in `@BeforeEach`. Use `runTest` (not `runBlocking`) for coroutine setup in test classes.
 
 ---
 
@@ -86,12 +98,15 @@ Tests use a real PostgreSQL container (Testcontainers). Each test class truncate
 
 ```
 TintoIOS/
-├── Models/              # Cafe, User, Vendor — plain Codable structs
-├── ViewModels/          # AuthenticationViewModel, ExploreViewModel, ProfileViewModel, QRCodeViewModel
-├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView, CafeDetailView, ConfettiView
+├── Models/              # Cafe, User, Vendor, LoyaltyProgram, LoyaltyCard, Review — plain Codable structs
+├── ViewModels/          # AuthenticationViewModel, ExploreViewModel, ProfileViewModel,
+│                        # QRCodeViewModel, LoyaltyCardViewModel, ReviewViewModel
+├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView,
+│                        # CafeDetailView, LoyaltyCardView, ConfettiView,
+│                        # ReviewsView, WriteReviewView
 ├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath
 ├── AuthTokenStore       # Stores/retrieves the Tinto JWT from UserDefaults
 ├── AuthenticationService  # Google Sign-In → backend login flow
-└── Config               # baseURL (localhost:8080 for simulator, LAN IP for device)
+└── Config               # baseURL (localhost:8080 for simulator, Bonjour hostname for device)
 ```
 

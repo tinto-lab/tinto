@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.inject.Inject
 import tinto.db.CheckInRepository
+import tinto.db.LoyaltyCardRepository
+import tinto.db.LoyaltyProgramRepository
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
@@ -22,6 +24,12 @@ class CheckInService {
     lateinit var checkInRepository: CheckInRepository
 
     @Inject
+    lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
+
+    @Inject
+    lateinit var loyaltyCardRepository: LoyaltyCardRepository
+
+    @Inject
     lateinit var objectMapper: ObjectMapper
 
     suspend fun checkIn(userId: UUID, request: CheckInRequest): CheckInResponse {
@@ -30,7 +38,18 @@ class CheckInService {
         val cafeId = (payload["cafeId"] ?: payload["sub"])?.asText() ?: throw missingClaims()
         val exp    = Instant.ofEpochSecond(payload["exp"]?.asLong() ?: throw missingClaims())
         checkInRepository.insert(userId, cafeId, jti, exp)
+        stampLoyaltyCard(userId, UUID.fromString(cafeId))
         return CheckInResponse(cafeId, Instant.now())
+    }
+
+    private suspend fun stampLoyaltyCard(userId: UUID, vendorId: UUID) {
+        val program = loyaltyProgramRepository.findLatestByVendor(vendorId) ?: return
+        val card = loyaltyCardRepository.findActive(userId, vendorId)
+            ?: loyaltyCardRepository.create(userId, vendorId, program)
+        val updated = loyaltyCardRepository.incrementAndGet(card.id)
+        if (updated.stampCount >= updated.goalCount) {
+            loyaltyCardRepository.updateStatus(card.id, "redeemable")
+        }
     }
 
     private fun verifyQrToken(jwt: String): JsonNode {

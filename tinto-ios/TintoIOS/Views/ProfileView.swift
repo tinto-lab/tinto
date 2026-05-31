@@ -11,7 +11,6 @@ import GoogleSignInSwift
 
 struct ProfileView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
-    @Environment(\.colorScheme) private var colorScheme
     @State private var profileViewModel = ProfileViewModel()
     @State private var roleToConfirm: User.UserType?
 
@@ -52,7 +51,7 @@ struct ProfileView: View {
                     if let roleError = profileViewModel.error {
                         Text(roleError)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.ghibliTerracotta)
                     }
                 }
 
@@ -100,7 +99,7 @@ struct ProfileView: View {
             VStack(spacing: 12) {
                 Image(systemName: "cup.and.saucer.fill")
                     .font(.system(size: 72))
-                    .foregroundStyle(.brown)
+                    .foregroundStyle(Color.ghibliAmber)
 
                 Text("Tinto")
                     .font(.system(size: 40, weight: .bold))
@@ -111,7 +110,7 @@ struct ProfileView: View {
             VStack(spacing: 20) {
                 if isGoogleSignInConfigured {
                     GoogleSignInButton(
-                        scheme: colorScheme == .dark ? .dark : .light,
+                        scheme: .light,
                         action: handleGoogleSignIn
                     )
                     .frame(height: 50)
@@ -126,10 +125,10 @@ struct ProfileView: View {
                 if let errorMessage = authViewModel.errorMessage {
                     Text(errorMessage)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.ghibliTerracotta)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(Color(.systemGray6))
+                        .background(Color.ghibliSand)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .padding(.horizontal, 40)
                 }
@@ -145,11 +144,11 @@ struct ProfileView: View {
         .navigationTitle("Sign In")
         .overlay {
             if authViewModel.isLoading {
-                Color.black.opacity(0.3)
+                Color.ghibliInk.opacity(0.3)
                     .ignoresSafeArea()
                 ProgressView()
                     .scaleEffect(1.5)
-                    .tint(.blue)
+                    .tint(.ghibliForest)
             }
         }
     }

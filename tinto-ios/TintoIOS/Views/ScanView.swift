@@ -76,7 +76,7 @@ struct CheckInSheetView: View {
             if checkInSucceeded {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 72))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.ghibliForest)
                     .transition(.scale.combined(with: .opacity))
 
                 Text("Checked In!")
@@ -85,7 +85,7 @@ struct CheckInSheetView: View {
             } else {
                 Image(systemName: "checkmark.seal")
                     .font(.system(size: 56))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.ghibliForest)
 
                 VStack(spacing: 8) {
                     Text("Check in at")
@@ -99,7 +99,7 @@ struct CheckInSheetView: View {
                 if let error = errorMessage {
                     Text(error)
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.ghibliTerracotta)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }

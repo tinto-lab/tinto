@@ -34,8 +34,9 @@ struct TintoIOSApp: App {
             AppView()
                 .environment(authViewModel)
                 .environment(navigationState)
+                .preferredColorScheme(.light)
+                .tint(.ghibliForest)
                 .onOpenURL { url in
-                    // Handle the Google Sign In callback URL
                     GIDSignIn.sharedInstance.handle(url)
                 }
         }

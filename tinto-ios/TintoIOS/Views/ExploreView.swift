@@ -21,7 +21,7 @@ struct ExploreView: View {
 
                 HStack {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(.gray)
+                        .foregroundColor(.ghibliSubtle)
                     TextField("Search cafes...", text: $viewModel.searchText)
                         .textFieldStyle(.plain)
 
@@ -30,12 +30,12 @@ struct ExploreView: View {
                             viewModel.searchText = ""
                         }) {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.gray)
+                                .foregroundColor(.ghibliSubtle)
                         }
                     }
                 }
                 .padding(10)
-                .background(Color(.systemGray6))
+                .background(Color.ghibliSand)
                 .cornerRadius(10)
                 .padding(.horizontal)
 
@@ -46,7 +46,7 @@ struct ExploreView: View {
                         Spacer()
                     } else if let error = viewModel.cafesError {
                         Spacer()
-                        Text(error).foregroundColor(.red)
+                        Text(error).foregroundColor(.ghibliTerracotta)
                         Spacer()
                     } else if viewModel.cafes.isEmpty {
                         Spacer()
@@ -86,7 +86,6 @@ struct ExploreView: View {
 }
 
 #Preview {
-    @Previewable let userLocation: CLLocationCoordinate2D? = nil
-
-    ExploreView(userLocation: userLocation)
+    ExploreView(userLocation: nil)
+        .environment(AppNavigationState())
 }

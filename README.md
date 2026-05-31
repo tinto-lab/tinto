@@ -104,6 +104,25 @@ Add a role to the user's account (Bearer token required, own account only).
 // 403 — authenticated user does not own the vendor
 ```
 
+#### Loyalty program endpoints
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
+| `GET` | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program |
+| `GET` | `/loyalty/cards/mine` | Bearer | Get the customer's loyalty cards (`?vendorId=` to filter by vendor; `?status=active&status=redeemable` to filter by status — default returns all including redeemed) |
+| `POST` | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed loyalty card |
+
+#### Review endpoints
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/vendors/{vendorId}/reviews` | — | List reviews for a vendor (newest first) |
+| `GET` | `/vendors/{vendorId}/reviews/summary` | — | Average rating and total count |
+| `POST` | `/vendors/{vendorId}/reviews` | Bearer | Submit a review (`rating` 1–5, optional `comment`) |
+
+Each check-in via `POST /check-in` automatically stamps the customer's active loyalty card for that vendor. When the stamp count reaches the program's goal, the card moves to `redeemable` state. The customer redeems it via a swipe-to-redeem gesture in the app. A new card starts on the next check-in. Redeemed cards are preserved in history and returned by the API.
+
 ### Tests
 
 ```bash
@@ -177,7 +196,17 @@ open qr-checkin.png
 
 ### QR Code Display (Business mode)
 
-The QR Code tab is only visible in Business mode. It fetches the authenticated user's owned venues from `GET /vendors/mine`, lets them select one from a dropdown, then requests a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code. The token refreshes automatically every 10 minutes before it expires.
+The QR Code tab is only visible in Business mode. It fetches the authenticated user's owned vendors from `GET /vendors/mine`, lets them select one from a dropdown, then requests a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code. The token refreshes automatically every 10 minutes before it expires.
+
+The QR Code tab also shows the vendor's current loyalty program (goal count) and a **Set Program** / **Update** button that opens a sheet with a stepper — posting to `POST /loyalty/programs` to create a new program.
+
+### Loyalty Cards (Customer mode)
+
+The `CafeDetailView` shows a loyalty card section for authenticated customers. Each check-in stamps the active card; filled and empty coffee cup icons display progress toward the goal. When the goal is reached the card becomes redeemable and a **Redeem** button appears — tapping it calls `POST /loyalty/cards/{cardId}/redeem`. A new card starts automatically on the next check-in.
+
+### Reviews
+
+`CafeDetailView` shows a two-column review row (`★ 4.9 | 39 reviews`) below the cafe title. Tapping it navigates to the full review list. A **Write a Review** chip is always visible; tapping it pushes a dedicated write-review screen where the customer picks a star rating (1–5) and optionally writes a comment. On submit the app pops back and refreshes the review summary. Any authenticated user may leave multiple reviews for the same vendor.
 
 #### `POST /check-in`
 

@@ -12,12 +12,20 @@ class QRCodeViewModel {
             guard let vendor = selectedVendor else { return }
             refreshTimer?.invalidate()
             Task { await fetchQRToken(for: vendor) }
+            Task { await loadLoyaltyProgram(for: vendor) }
         }
     }
     var qrImage: UIImage?
     var error: String?
+    var loyaltyProgram: LoyaltyProgram?
+    var programError: String?
 
     private var refreshTimer: Timer?
+    private let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
 
     func loadVendors() async {
         error = nil
@@ -65,6 +73,44 @@ class QRCodeViewModel {
     func refresh() async {
         guard let vendor = selectedVendor else { return }
         await fetchQRToken(for: vendor)
+    }
+
+    func loadLoyaltyProgram(for vendor: Vendor) async {
+        programError = nil
+        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(vendor.id)") else { return }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            if (response as? HTTPURLResponse)?.statusCode == 404 {
+                loyaltyProgram = nil
+                return
+            }
+            loyaltyProgram = try decoder.decode(LoyaltyProgram.self, from: data)
+        } catch {
+            programError = error.localizedDescription
+        }
+    }
+
+    func createLoyaltyProgram(goalCount: Int) async {
+        guard let vendor = selectedVendor,
+              let token = AuthTokenStore.shared.token,
+              let url = URL(string: "\(Config.baseURL)/loyalty/programs")
+        else { return }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        struct Body: Encodable { let vendorId: String; let goalCount: Int }
+        request.httpBody = try? JSONEncoder().encode(Body(vendorId: vendor.id.uuidString, goalCount: goalCount))
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 200 {
+                loyaltyProgram = try decoder.decode(LoyaltyProgram.self, from: data)
+            }
+        } catch {
+            programError = error.localizedDescription
+        }
     }
 
     private func scheduleRefresh(for vendor: Vendor) {

@@ -6,8 +6,10 @@ import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
 import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
+import tinto.db.LoyaltyProgramRepository
 import tinto.db.UserRepository
 import tinto.db.VendorRepository
+import tinto.db.VendorReviewRepository
 import tinto.model.Role
 
 @ApplicationScoped
@@ -18,6 +20,12 @@ class DevDataSeeder {
 
     @Inject
     lateinit var vendorRepository: VendorRepository
+
+    @Inject
+    lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
+
+    @Inject
+    lateinit var vendorReviewRepository: VendorReviewRepository
 
     fun onStart(@Observes event: StartupEvent) {
         if (LaunchMode.current() != LaunchMode.DEVELOPMENT) return
@@ -37,7 +45,7 @@ class DevDataSeeder {
         val ownerId = owner.id
         userRepository.addRole(ownerId, Role.BUSINESS)
 
-        vendorRepository.save(
+        val dailyGrind = vendorRepository.save(
             ownerId = ownerId,
             name = "The Daily Grind",
             instagramUrl = "https://www.instagram.com/thedailygrind",
@@ -48,6 +56,13 @@ class DevDataSeeder {
             country = "USA",
             address = "123 Main St, Santa Barbara, CA",
         )
+        loyaltyProgramRepository.create(dailyGrind.id, goalCount = 5)
+
+        vendorReviewRepository.create(dailyGrind.id, ownerId, 5, "Best espresso in town, always a great vibe!")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, 4, "Love the atmosphere. Coffee is consistently good.")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, 5, "My go-to spot every morning. Staff is super friendly.")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, 3, "Good coffee but can get crowded on weekends.")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, 5, null)
 
         vendorRepository.save(
             ownerId = ownerId,

@@ -38,4 +38,5 @@ struct AppView: View {
 #Preview {
     AppView()
         .environment(AuthenticationViewModel())
+        .environment(AppNavigationState())
 }

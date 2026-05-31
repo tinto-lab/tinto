@@ -54,7 +54,7 @@ final class ConfettiUIView: UIView {
             cell.scaleRange = 0.3
             cell.yAcceleration = 180
             cell.xAcceleration = 15
-            cell.alphaSpeed = -0.25            // fade out over lifetime
+            cell.alphaSpeed = -0.25            // fade out over
             return cell
         }
     }
@@ -67,5 +67,12 @@ final class ConfettiUIView: UIView {
         let image = UIGraphicsGetImageFromCurrentImageContext()
         UIGraphicsEndImageContext()
         return image?.cgImage
+    }
+}
+
+#Preview {
+    ZStack {
+        Color.ghibliBackground.ignoresSafeArea()
+        ConfettiView()
     }
 }

@@ -42,25 +42,34 @@ TintoIOS/
 ├── AppNavigationState.swift           # Shared nav state: selectedTab + explorePath
 ├── AuthenticationService.swift        # Google Sign-In + backend auth
 ├── AuthTokenStore.swift               # JWT storage
-├── Config.swift                       # Base URL config
+├── Config.swift                       # Base URL config (simulator vs device)
+├── Color+Ghibli.swift                 # Ghibli-themed color palette extension
 ├── Views/
 │   ├── AppView.swift                  # Root tab view (programmatic tab selection)
 │   ├── ProfileView.swift              # Sign-in / account / role switching
 │   ├── ExploreView.swift              # Cafe browsing + navigation stack
-│   ├── CafeDetailView.swift           # Cafe detail (optional celebration animation)
+│   ├── CafeDetailView.swift           # Cafe detail + action buttons (Write a Review, My Loyalty Card) + review row
+│   ├── LoyaltyCardView.swift          # Full-screen loyalty card (wallet-style card tile, slide-to-redeem, past rewards)
+│   ├── ReviewsView.swift              # Pushed view: review list for a vendor
+│   ├── WriteReviewView.swift          # Sheet: star picker + comment + submit
 │   ├── ConfettiView.swift             # CAEmitterLayer confetti burst
 │   ├── ScanView.swift                 # QR scan + check-in (Customer only)
-│   ├── QRCodeView.swift               # QR code display (Business only)
+│   ├── QRCodeView.swift               # QR code display + loyalty program mgmt (Business only)
 │   └── CardView.swift                 # Reusable card component
 ├── ViewModels/
 │   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
 │   ├── ExploreViewModel.swift         # Cafe list state
 │   ├── ProfileViewModel.swift         # Role management (add role)
-│   └── QRCodeViewModel.swift          # QR token fetching + vendor selection
+│   ├── QRCodeViewModel.swift          # QR token fetching + loyalty program management
+│   ├── LoyaltyCardViewModel.swift     # Loyalty card loading + redeem action
+│   └── ReviewViewModel.swift          # Review summary, list fetching, submit
 └── Models/
     ├── User.swift
     ├── Cafe.swift
-    └── Vendor.swift
+    ├── Vendor.swift
+    ├── LoyaltyProgram.swift
+    ├── LoyaltyCard.swift
+    └── Review.swift                   # Review + ReviewSummary Codable structs
 ```
 
 ## Architecture
@@ -101,9 +110,33 @@ To generate test QR codes see the backend dev tools section.
 
 ## QR Code Display (Business mode)
 
-The **QR Code tab** is visible only when the active role is `BUSINESS`. It fetches the authenticated user's venues from `GET /vendors/mine`, lets them select one from a dropdown (if they own more than one), then fetches a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code.
+The **QR Code tab** is visible only when the active role is `BUSINESS`. It fetches the authenticated user's vendors from `GET /vendors/mine`, lets them select one from a dropdown (if they own more than one), then fetches a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code.
 
 Tokens are valid for 10 minutes. After each successful fetch, the app schedules a one-shot 9-minute timer to request a fresh token — keeping the displayed code valid without manual intervention. A manual **Refresh** button is also available.
+
+The tab also shows a **Loyalty Program** panel below the QR code displaying the current goal count. A **Set Program** / **Update** button opens a sheet with a stepper to set the check-in goal, which posts to `POST /loyalty/programs`.
+
+## Loyalty Cards (Customer mode)
+
+`CafeDetailView` shows a **My Loyalty Card** button next to **Write a Review** for authenticated customers. A sky-blue badge dot appears on the button when a reward is redeemable. Tapping it pushes `LoyaltyCardView`.
+
+`LoyaltyCardView` loads the customer's cards for that vendor via `GET /loyalty/cards/mine?vendorId=` (no status filter — returns all). Cards are displayed as Apple Wallet-style tiles (`LoyaltyCardTile`) with a credit-card aspect ratio:
+
+- **Active card** — stamp grid with filled/outlined coffee cup icons; bottom bar shows "Since [Month Year] · N stamps to go" where the date is the program's creation date (`programStartedAt`)
+- **Redeemable card** — same stamp grid (fully filled); bottom bar replaced by a slide-to-unlock bar ("Reward ready. Slide to redeem"). Dragging the thumb past 90% of the bar width calls `POST /loyalty/cards/{cardId}/redeem`; releasing early snaps the thumb back. A spinner replaces the thumb while the request is in flight — the card only moves to Past Rewards once the server confirms.
+- **Past Rewards** — redeemed cards are shown below in a dimmed style with "Since [Month Year] · Redeemed ✓"
+
+`CafeDetailView` pre-loads `GET /loyalty/cards/mine?vendorId=X&status=active&status=redeemable` (badge needs only live cards). `LoyaltyCardView` re-fetches with no status filter when it appears, overwriting the badge-scoped data with full history.
+
+`LoyaltyCard` decodes `programStartedAt: Date` from the ISO 8601 response field. The decoder in `LoyaltyCardViewModel` uses a custom `dateDecodingStrategy` with `ISO8601DateFormatter` (`.withInternetDateTime` + `.withFractionalSeconds`).
+
+## Reviews
+
+`CafeDetailView` shows a two-column review summary row below the cafe title — `★ 4.9 | 39 reviews` (or `★ - | 0 reviews` when none exist). Tapping it navigates to `ReviewsView`, which lists all reviews with reviewer name, star rating, date, and optional comment.
+
+A **Write a Review** chip is always visible on the detail page. Tapping it opens `WriteReviewView` as a sheet, where the customer selects a star rating (1–5, required) and optionally adds a comment. Any authenticated user may submit a review; multiple reviews per vendor are allowed.
+
+After a successful submission the review list and summary update automatically.
 
 ## Role Switching
 

@@ -132,6 +132,61 @@ All vendor endpoints are public except where noted.
 | `POST` | `/vendors` | Bearer | Create a new vendor |
 | `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor (403 if not owner) |
 
+### Loyalty
+
+**`POST /loyalty/programs`** — Create a loyalty program for an owned vendor (Bearer, owner only).
+
+```json
+// Request
+{ "vendorId": "uuid", "goalCount": 10 }
+
+// Response 200
+{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "createdAt": "..." }
+```
+
+Creating a new program does not invalidate existing active cards — they remain bound to the program they were created under.
+
+**`GET /loyalty/programs/{vendorId}`** — Get the current (newest) loyalty program for a vendor. Returns `404` if none exists.
+
+**`GET /loyalty/cards/mine`** — Get the authenticated customer's loyalty cards. Optional filters:
+- `?vendorId=<uuid>` — limit to one vendor
+- `?status=active&status=redeemable` — repeated param, filter by one or more statuses (valid values: `active`, `redeemable`, `redeemed`); invalid values return `400`. Default (no `status` param) returns all statuses including `redeemed`.
+
+```json
+// Response 200
+[{
+  "id": "uuid", "vendorId": "uuid", "programId": "uuid",
+  "goalCount": 10, "stampCount": 3, "status": "active",
+  "createdAt": "...", "programStartedAt": "..."
+}]
+```
+
+`programStartedAt` is the `created_at` of the loyalty program the card is bound to — use it to identify which program generation the card belongs to.
+
+**`POST /loyalty/cards/{cardId}/redeem`** — Mark a `redeemable` card as `redeemed`. Returns `400` if the card is not in `redeemable` state, `403` if it belongs to a different user.
+
+Each `POST /check-in` automatically stamps the customer's active loyalty card for the vendor in the QR token. If no active card exists one is created (bound to the newest program). When the stamp count reaches the goal the card moves to `redeemable` state.
+
+### Reviews
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/vendors/{vendorId}/reviews` | — | List reviews for a vendor, newest first |
+| `GET` | `/vendors/{vendorId}/reviews/summary` | — | Average rating and total count |
+| `POST` | `/vendors/{vendorId}/reviews` | Bearer | Submit a review |
+
+**`POST /vendors/{vendorId}/reviews`** — Any authenticated user may submit a review. Multiple reviews per vendor are allowed.
+
+```json
+// Request
+{ "rating": 4, "comment": "Great espresso!" }
+
+// Response 201
+{ "id": "uuid", "vendorId": "uuid", "customerId": "uuid", "reviewerName": "Alice", "rating": 4, "comment": "Great espresso!", "createdAt": "..." }
+```
+
+`rating` must be an integer 1–5. `comment` is optional.
+
 ## Dev tools
 
 ### Generate a JWT token for authenticated API calls
@@ -181,3 +236,6 @@ Migrations live in `src/main/resources/db/migration/`. Flyway applies them at st
 | `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |
 | `user_roles` | Join table linking users to their roles (`CUSTOMER`, `BUSINESS`). A user always has at least one role; new accounts are seeded with `CUSTOMER`. |
 | `check_ins` | One row per check-in. `qr_jti` has a `UNIQUE` constraint to prevent replay attacks. `expires_at` mirrors the JWT `exp` claim. |
+| `loyalty_programs` | One row per program per vendor. Multiple programs can exist; the newest (by `created_at`) is the active one. Stores only `goal_count`. |
+| `loyalty_cards` | One card per customer per program lifecycle. `status` is `active` → `redeemable` → `redeemed`. Cards are bound to the program at creation; a new card is created on the next check-in after a card becomes redeemable. |
+| `vendor_reviews` | Customer reviews for vendors. Each row stores `vendor_id`, `customer_id`, `rating` (1–5), and an optional `comment`. Multiple reviews per customer per vendor are allowed. |
