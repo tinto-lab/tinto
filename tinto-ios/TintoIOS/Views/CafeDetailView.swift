@@ -47,7 +47,7 @@ struct CafeDetailView: View {
                                 .overlay(alignment: .topTrailing) {
                                     if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
                                         Circle()
-                                            .fill(Color.claudeSubtle)
+                                            .fill(Color.claudeCrail)
                                             .frame(width: 8, height: 8)
                                             .offset(x: 4, y: -4)
                                     }

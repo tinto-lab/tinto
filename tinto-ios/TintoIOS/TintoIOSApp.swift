@@ -37,6 +37,7 @@ struct TintoIOSApp: App {
                 .environment(AuthTokenStore.shared)
                 .preferredColorScheme(.light)
                 .tint(.claudeInk)
+                .fontDesign(.serif)
                 .onOpenURL { url in
                     GIDSignIn.sharedInstance.handle(url)
                 }
