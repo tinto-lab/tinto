@@ -13,6 +13,7 @@ struct ProfileView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @State private var profileViewModel = ProfileViewModel()
     @State private var roleToConfirm: User.UserType?
+    @AppStorage("colorScheme") private var colorSchemePreference = "system"
 
     var body: some View {
         NavigationStack {
@@ -58,6 +59,15 @@ struct ProfileView: View {
                 Section("Account") {
                     LabeledContent("Name", value: user.name)
                     LabeledContent("Email", value: user.email)
+                }
+
+                Section("Appearance") {
+                    Picker("Theme", selection: $colorSchemePreference) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
                 }
             }
 

@@ -12,6 +12,15 @@ import GoogleSignIn
 struct TintoIOSApp: App {
     @State private var authViewModel = AuthenticationViewModel()
     @State private var navigationState = AppNavigationState()
+    @AppStorage("colorScheme") private var colorSchemePreference = "system"
+
+    private var preferredColorScheme: ColorScheme? {
+        switch colorSchemePreference {
+        case "light": return .light
+        case "dark":  return .dark
+        default:      return nil
+        }
+    }
     
     init() {
         // Configure Google Sign In when app launches
@@ -35,9 +44,9 @@ struct TintoIOSApp: App {
                 .environment(authViewModel)
                 .environment(navigationState)
                 .environment(AuthTokenStore.shared)
-                .preferredColorScheme(.light)
                 .tint(.claudeInk)
                 .fontDesign(.serif)
+                .preferredColorScheme(preferredColorScheme)
                 .onOpenURL { url in
                     GIDSignIn.sharedInstance.handle(url)
                 }
