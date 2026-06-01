@@ -42,7 +42,7 @@ struct LoyaltyCardView: View {
                     if !redeemedCards.isEmpty {
                         Text("Past Rewards")
                             .font(.headline)
-                            .foregroundStyle(Color.ghibliInk)
+                            .foregroundStyle(Color.claudeInk)
                             .padding(.horizontal)
                             .padding(.top, 8)
 
@@ -57,7 +57,7 @@ struct LoyaltyCardView: View {
         }
         .navigationTitle("Loyalty Card")
         .navigationBarTitleDisplayMode(.inline)
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
         .task {
             await viewModel.load(vendorId: vendorId)
         }
@@ -88,7 +88,7 @@ private struct LoyaltyCardTile: View {
                         .foregroundStyle(
                             isRedeemed
                                 ? Color.secondary.opacity(0.3)
-                                : (index < card.stampCount ? Color.ghibliInk : Color.secondary.opacity(0.4))
+                                : (index < card.stampCount ? Color.claudeCrail : Color.secondary.opacity(0.4))
                         )
                 }
             }
@@ -103,7 +103,7 @@ private struct LoyaltyCardTile: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(cafeName)
                         .font(.caption2)
-                        .foregroundStyle(Color.ghibliSubtle)
+                        .foregroundStyle(Color.claudeSubtle)
                     SlideToRedeemBar(onRedeem: onRedeem)
                 }
                 .padding(.horizontal, 20)
@@ -114,10 +114,10 @@ private struct LoyaltyCardTile: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(cafeName)
                             .font(.caption2)
-                            .foregroundStyle(Color.ghibliSubtle)
+                            .foregroundStyle(Color.claudeSubtle)
                         Text(bottomLabel)
                             .font(.subheadline).bold()
-                            .foregroundStyle(isRedeemed ? Color.secondary : Color.ghibliInk)
+                            .foregroundStyle(isRedeemed ? Color.secondary : Color.claudeInk)
                     }
                     Spacer()
                 }
@@ -126,9 +126,9 @@ private struct LoyaltyCardTile: View {
             }
         }
         .aspectRatio(1.586, contentMode: .fit)
-        .background(isRedeemed ? Color.ghibliBackground.opacity(0.6) : Color.ghibliBackground)
+        .background(isRedeemed ? Color.claudeBackground.opacity(0.6) : Color.claudeBackground)
         .clipShape(RoundedRectangle(cornerRadius: 18))
-        .shadow(color: Color.ghibliInk.opacity(isRedeemed ? 0.04 : 0.08), radius: 8, x: 0, y: 4)
+        .shadow(color: Color.claudeInk.opacity(isRedeemed ? 0.04 : 0.08), radius: 8, x: 0, y: 4)
     }
 
     private var bottomLabel: String {
@@ -162,13 +162,13 @@ private struct SlideToRedeemBar: View {
             ZStack(alignment: .leading) {
                 // Track
                 Capsule()
-                    .fill(Color.ghibliSand)
+                    .fill(Color.claudeSand)
                     .frame(height: barHeight)
 
                 // Instruction label — fades out as thumb advances
                 Text("Reward ready. Slide to redeem")
                     .font(.caption)
-                    .foregroundStyle(Color.ghibliSubtle.opacity(
+                    .foregroundStyle(Color.claudeSubtle.opacity(
                         isRedeeming ? 0 : max(0, 1 - (dragOffset / max(1, maxOffset)) * 2)
                     ))
                     .frame(maxWidth: .infinity)
@@ -179,11 +179,11 @@ private struct SlideToRedeemBar: View {
                         ProgressView()
                             .tint(.white)
                             .frame(width: thumbWidth, height: barHeight)
-                            .background(Color.ghibliInk)
+                            .background(Color.claudeCrail)
                             .clipShape(Capsule())
                     } else {
                         RoundedRectangle(cornerRadius: barHeight / 2)
-                            .fill(Color.ghibliInk)
+                            .fill(Color.claudeCrail)
                             .frame(width: thumbWidth, height: barHeight)
                             .overlay {
                                 Image(systemName: "chevron.right.2")

@@ -23,7 +23,7 @@ struct WriteReviewView: View {
                     } label: {
                         Image(systemName: star <= selectedRating ? "star.fill" : "star")
                             .font(.title)
-                            .foregroundStyle(Color.ghibliSubtle)
+                            .foregroundStyle(Color.claudeSubtle)
                     }
                     .buttonStyle(.plain)
                 }
@@ -39,7 +39,7 @@ struct WriteReviewView: View {
                 TextEditor(text: $comment)
                     .frame(minHeight: 100)
                     .padding(8)
-                    .background(Color.ghibliSand)
+                    .background(Color.claudeSand)
                     .cornerRadius(10)
                     .padding(.horizontal)
             }
@@ -65,7 +65,7 @@ struct WriteReviewView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(selectedRating == 0 ? Color.secondary.opacity(0.3) : Color.ghibliInk)
+                .background(selectedRating == 0 ? Color.secondary.opacity(0.3) : Color.claudeInk)
                 .foregroundStyle(.white)
                 .cornerRadius(12)
             }
@@ -76,7 +76,7 @@ struct WriteReviewView: View {
         .padding(.top)
         .navigationTitle("Write a Review")
         .navigationBarTitleDisplayMode(.inline)
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
     }
 }
 

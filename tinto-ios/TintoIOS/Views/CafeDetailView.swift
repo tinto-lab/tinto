@@ -27,11 +27,11 @@ struct CafeDetailView: View {
                     NavigationLink(value: ExploreDestination.writeReview(cafe)) {
                         Label("Write a Review", systemImage: "square.and.pencil")
                             .font(.subheadline)
-                            .foregroundStyle(Color.ghibliInk)
+                            .foregroundStyle(Color.claudeInk)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(Color.ghibliSubtle.opacity(0.4), lineWidth: 1))
+                            .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
 
@@ -39,15 +39,15 @@ struct CafeDetailView: View {
                         NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
                             Label("My Loyalty Card", systemImage: "creditcard")
                                 .font(.subheadline)
-                                .foregroundStyle(Color.ghibliInk)
+                                .foregroundStyle(Color.claudeInk)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.ghibliSubtle.opacity(0.4), lineWidth: 1))
+                                .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
                                 .overlay(alignment: .topTrailing) {
                                     if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
                                         Circle()
-                                            .fill(Color.ghibliSubtle)
+                                            .fill(Color.claudeSubtle)
                                             .frame(width: 8, height: 8)
                                             .offset(x: 4, y: -4)
                                     }
@@ -67,10 +67,10 @@ struct CafeDetailView: View {
                     HStack(spacing: 0) {
                         HStack(spacing: 6) {
                             Image(systemName: "star")
-                                .foregroundStyle(Color.ghibliInk)
+                                .foregroundStyle(Color.claudeInk)
                             Text(avgText)
                                 .bold()
-                                .foregroundStyle(Color.ghibliInk)
+                                .foregroundStyle(Color.claudeInk)
                         }
                         .frame(maxWidth: .infinity)
 
@@ -79,7 +79,7 @@ struct CafeDetailView: View {
                             .foregroundStyle(.secondary.opacity(0.3))
 
                         Text("\(count) \(count == 1 ? "review" : "reviews")")
-                            .foregroundStyle(Color.ghibliSubtle)
+                            .foregroundStyle(Color.claudeSubtle)
                             .frame(maxWidth: .infinity)
                     }
                     .font(.subheadline)
@@ -179,7 +179,7 @@ struct CafeDetailView: View {
         }
         .navigationTitle("Cafe Details")
         .navigationBarTitleDisplayMode(.inline)
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -213,7 +213,7 @@ struct InfoRow: View {
             HStack(spacing: 16) {
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundStyle(Color.ghibliSubtle)
+                    .foregroundStyle(Color.claudeSubtle)
                     .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 4) {

@@ -166,37 +166,38 @@ The Vendors tab (`VendorManagementView`) replaces Explore for business users. `Q
 
 ### Color palette
 
-Only four colors are defined in `Color+Ghibli.swift`. Use only these:
+Only four colors are defined in `Color+Claude.swift`. Use only these:
 
 | Token | Role |
 |---|---|
-| `ghibliInk` | Primary text, interactive fills (buttons, stamps, slide thumb) |
-| `ghibliSubtle` | Secondary text, muted icons, star ratings, capsule borders |
-| `ghibliSand` | Input/search bar fill, slide-to-redeem track |
-| `ghibliBackground` | Page and card backgrounds |
+| `claudeInk` | Primary text, interactive fills (buttons, stamps, slide thumb) |
+| `claudeSubtle` | Secondary text, muted icons, star ratings, capsule borders |
+| `claudeSand` | Input/search bar fill, slide-to-redeem track |
+| `claudeBackground` | Page and card backgrounds |
+| `claudeCrail` | Terracotta accent — highlights, badges, calls to action |
 
 Do not introduce new color tokens. Map any new UI element to one of these four.
 
 ### View styling
 
-Every view must apply `Color.ghibliBackground.ignoresSafeArea()` as its page background and declare a navigation title. Title display mode follows screen type:
+Every view must apply `Color.claudeBackground.ignoresSafeArea()` as its page background and declare a navigation title. Title display mode follows screen type:
 
 **Root tab screens** (Explore, Scan, QR Code, Profile, My Vendors) — large title, no explicit display mode needed:
 ```swift
 .navigationTitle("Explore")
-.background(Color.ghibliBackground.ignoresSafeArea())
+.background(Color.claudeBackground.ignoresSafeArea())
 ```
 
 **Pushed detail screens** (Cafe Details, Loyalty Card, Reviews, Write a Review, Vendor Detail, New Venue) — inline title:
 ```swift
 .navigationTitle("Cafe Details")
 .navigationBarTitleDisplayMode(.inline)
-.background(Color.ghibliBackground.ignoresSafeArea())
+.background(Color.claudeBackground.ignoresSafeArea())
 ```
 
 **List-based screens** — also add `.scrollContentBackground(.hidden)` before the background to suppress the default white list fill:
 ```swift
 .scrollContentBackground(.hidden)
-.background(Color.ghibliBackground.ignoresSafeArea())
+.background(Color.claudeBackground.ignoresSafeArea())
 ```
 

@@ -18,17 +18,17 @@ struct VendorManagementView: View {
                         Spacer()
                         Image(systemName: "storefront")
                             .font(.system(size: 48))
-                            .foregroundStyle(Color.ghibliSubtle)
+                            .foregroundStyle(Color.claudeSubtle)
                         Text("No Vendors")
                             .font(.title2).bold()
-                            .foregroundStyle(Color.ghibliInk)
+                            .foregroundStyle(Color.claudeInk)
                         Text("You have no registered venues yet.")
-                            .foregroundStyle(Color.ghibliSubtle)
+                            .foregroundStyle(Color.claudeSubtle)
                         Button("Register Your First Venue") {
                             navigationState.vendorManagementPath.append(.createVendor)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Color.ghibliInk)
+                        .tint(Color.claudeInk)
                         Spacer()
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -36,7 +36,7 @@ struct VendorManagementView: View {
                     List(viewModel.vendors) { vendor in
                         NavigationLink(value: VendorManagementDestination.vendorDetail(vendor)) {
                             Text(vendor.name)
-                                .foregroundStyle(Color.ghibliInk)
+                                .foregroundStyle(Color.claudeInk)
                         }
                     }
                     .listStyle(.insetGrouped)
@@ -44,14 +44,14 @@ struct VendorManagementView: View {
                 }
             }
             .navigationTitle("My Vendors")
-            .background(Color.ghibliBackground.ignoresSafeArea())
+            .background(Color.claudeBackground.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         navigationState.vendorManagementPath.append(.createVendor)
                     } label: {
                         Image(systemName: "plus")
-                            .foregroundStyle(Color.ghibliInk)
+                            .foregroundStyle(Color.claudeInk)
                     }
                 }
             }

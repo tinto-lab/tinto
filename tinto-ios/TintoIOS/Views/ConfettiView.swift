@@ -72,7 +72,7 @@ final class ConfettiUIView: UIView {
 
 #Preview {
     ZStack {
-        Color.ghibliBackground.ignoresSafeArea()
+        Color.claudeBackground.ignoresSafeArea()
         ConfettiView()
     }
 }

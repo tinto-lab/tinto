@@ -9,7 +9,7 @@ struct CreateVendorView: View {
         Form {
             Section("Venue") {
                 TextField("Name", text: $viewModel.name)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                     .onChange(of: viewModel.name) { _, _ in
                         if showNameError && !viewModel.name.isEmpty { showNameError = false }
                     }
@@ -19,7 +19,7 @@ struct CreateVendorView: View {
                         .foregroundStyle(.red)
                 }
                 TextField("Instagram URL", text: $viewModel.instagramUrl)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                     .keyboardType(.URL)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -27,25 +27,25 @@ struct CreateVendorView: View {
 
             Section("Contact") {
                 TextField("Email", text: $viewModel.email)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                     .keyboardType(.emailAddress)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 TextField("Phone", text: $viewModel.phoneNumber)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                     .keyboardType(.phonePad)
             }
 
             Section("Location") {
                 TextField("Address", text: $viewModel.address)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                 TextField("Country", text: $viewModel.country)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                 locationRow
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle("New Venue")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -83,7 +83,7 @@ struct CreateVendorView: View {
                 viewModel.requestLocation()
             } label: {
                 Label("Use My Location", systemImage: "location")
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
             }
 
         case .requesting:
@@ -91,27 +91,27 @@ struct CreateVendorView: View {
                 ProgressView()
                     .padding(.trailing, 4)
                 Text("Getting location…")
-                    .foregroundStyle(Color.ghibliSubtle)
+                    .foregroundStyle(Color.claudeSubtle)
             }
 
         case .granted:
             HStack {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                 if let lat = viewModel.latitude, let lon = viewModel.longitude {
                     Text(String(format: "%.5f, %.5f", lat, lon))
                         .font(.caption)
-                        .foregroundStyle(Color.ghibliSubtle)
+                        .foregroundStyle(Color.claudeSubtle)
                 }
                 Spacer()
                 Button("Update") { viewModel.requestLocation() }
                     .font(.caption)
-                    .foregroundStyle(Color.ghibliSubtle)
+                    .foregroundStyle(Color.claudeSubtle)
             }
 
         case .denied:
             Label("Location unavailable", systemImage: "location.slash")
-                .foregroundStyle(Color.ghibliSubtle)
+                .foregroundStyle(Color.claudeSubtle)
         }
     }
 }

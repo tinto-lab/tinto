@@ -35,7 +35,7 @@ struct VendorDetailView: View {
             }
             .padding(20)
         }
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle(vendor.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -45,7 +45,7 @@ struct VendorDetailView: View {
                     showCreateSheet = true
                 } label: {
                     Image(systemName: "plus")
-                        .foregroundStyle(Color.ghibliInk)
+                        .foregroundStyle(Color.claudeInk)
                 }
             }
         }
@@ -73,19 +73,19 @@ struct VendorDetailView: View {
             Spacer().frame(height: 40)
             Image(systemName: "star.circle")
                 .font(.system(size: 48))
-                .foregroundStyle(Color.ghibliSubtle)
+                .foregroundStyle(Color.claudeSubtle)
             Text("No Programs Yet")
                 .font(.title2).bold()
-                .foregroundStyle(Color.ghibliInk)
+                .foregroundStyle(Color.claudeInk)
             Text("Create a loyalty program to start rewarding your customers.")
-                .foregroundStyle(Color.ghibliSubtle)
+                .foregroundStyle(Color.claudeSubtle)
                 .multilineTextAlignment(.center)
             Button("Create First Program") {
                 goalCountInput = 5
                 showCreateSheet = true
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.ghibliInk)
+            .tint(Color.claudeInk)
         }
         .frame(maxWidth: .infinity)
         .padding()
@@ -103,30 +103,30 @@ private struct ProgramRow: View {
             HStack {
                 Text("\(program.goalCount) check-ins")
                     .fontWeight(.medium)
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                 Spacer()
                 Text(program.active ? "Active" : "Archived")
                     .font(.caption)
                     .fontWeight(.medium)
-                    .foregroundStyle(program.active ? Color.ghibliInk : Color.ghibliSubtle)
+                    .foregroundStyle(program.active ? Color.claudeInk : Color.claudeSubtle)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(
                         Capsule()
-                            .stroke(program.active ? Color.ghibliInk : Color.ghibliSubtle, lineWidth: 1)
+                            .stroke(program.active ? Color.claudeInk : Color.claudeSubtle, lineWidth: 1)
                     )
             }
             HStack {
                 Text(program.createdAt, format: .dateTime.month(.abbreviated).day().year())
                     .font(.caption)
-                    .foregroundStyle(Color.ghibliSubtle)
+                    .foregroundStyle(Color.claudeSubtle)
                 Spacer()
                 Button(program.active ? "Archive" : "Restore") {
                     onToggleActive()
                 }
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundStyle(program.active ? Color.red.opacity(0.85) : Color.ghibliSubtle)
+                .foregroundStyle(program.active ? Color.red.opacity(0.85) : Color.claudeSubtle)
                 .disabled(isSaving)
             }
             if let stats {
@@ -144,7 +144,7 @@ private struct ProgramRow: View {
         .padding(16)
         .background(Color.white)
         .cornerRadius(12)
-        .shadow(color: Color.ghibliInk.opacity(0.06), radius: 4, y: 2)
+        .shadow(color: Color.claudeInk.opacity(0.06), radius: 4, y: 2)
     }
 
     private func statCell(_ label: String, count: Int) -> some View {
@@ -152,10 +152,10 @@ private struct ProgramRow: View {
             Text("\(count)")
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color.ghibliInk)
+                .foregroundStyle(Color.claudeInk)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(Color.ghibliSubtle)
+                .foregroundStyle(Color.claudeSubtle)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)

@@ -68,7 +68,7 @@ struct ProfileView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle("Profile")
         .confirmationDialog(
             "Add \(roleToConfirm?.displayName ?? "") role?",
@@ -101,7 +101,7 @@ struct ProfileView: View {
             VStack(spacing: 12) {
                 Image(systemName: "cup.and.saucer.fill")
                     .font(.system(size: 72))
-                    .foregroundStyle(Color.ghibliSubtle)
+                    .foregroundStyle(Color.claudeSubtle)
 
                 Text("Tinto")
                     .font(.system(size: 40, weight: .bold))
@@ -130,7 +130,7 @@ struct ProfileView: View {
                         .foregroundStyle(Color.secondary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(Color.ghibliSand)
+                        .background(Color.claudeSand)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .padding(.horizontal, 40)
                 }
@@ -143,15 +143,15 @@ struct ProfileView: View {
             }
             .padding(.bottom, 48)
         }
-        .background(Color.ghibliBackground.ignoresSafeArea())
+        .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle("Sign In")
         .overlay {
             if authViewModel.isLoading {
-                Color.ghibliInk.opacity(0.3)
+                Color.claudeInk.opacity(0.3)
                     .ignoresSafeArea()
                 ProgressView()
                     .scaleEffect(1.5)
-                    .tint(.ghibliInk)
+                    .tint(.claudeInk)
             }
         }
     }

@@ -10,7 +10,7 @@ struct ReviewsView: View {
                     if let summary = viewModel.summary, summary.totalCount > 0 {
                         HStack(spacing: 8) {
                             Image(systemName: "star.fill")
-                                .foregroundStyle(Color.ghibliSubtle)
+                                .foregroundStyle(Color.claudeSubtle)
                                 .font(.largeTitle)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(String(format: "%.1f", summary.averageRating))
@@ -47,7 +47,7 @@ struct ReviewsView: View {
             }
             .navigationTitle(cafe.name)
             .navigationBarTitleDisplayMode(.inline)
-            .background(Color.ghibliBackground.ignoresSafeArea())
+            .background(Color.claudeBackground.ignoresSafeArea())
             .task {
                 await viewModel.fetchReviews(vendorId: cafe.id)
             }
@@ -73,7 +73,7 @@ private struct ReviewRow: View {
                 ForEach(1...5, id: \.self) { star in
                     Image(systemName: star <= review.rating ? "star.fill" : "star")
                         .font(.caption)
-                        .foregroundStyle(Color.ghibliSubtle)
+                        .foregroundStyle(Color.claudeSubtle)
                 }
             }
 

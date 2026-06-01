@@ -13,7 +13,7 @@ struct ExploreView: View {
             VStack {
                 HStack {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(.ghibliSubtle)
+                        .foregroundColor(.claudeSubtle)
                     TextField("Search cafes...", text: $viewModel.searchText)
                         .textFieldStyle(.plain)
 
@@ -22,12 +22,12 @@ struct ExploreView: View {
                             viewModel.searchText = ""
                         }) {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.ghibliSubtle)
+                                .foregroundColor(.claudeSubtle)
                         }
                     }
                 }
                 .padding(10)
-                .background(Color.ghibliSand)
+                .background(Color.claudeSand)
                 .cornerRadius(10)
                 .padding(.horizontal)
 
@@ -75,7 +75,7 @@ struct ExploreView: View {
                 }
             }
             .navigationTitle("Explore")
-            .background(Color.ghibliBackground.ignoresSafeArea())
+            .background(Color.claudeBackground.ignoresSafeArea())
             .task {
                 if viewModel.cafes.isEmpty && !viewModel.isLoadingCafes {
                     await viewModel.loadCafes()

@@ -24,9 +24,9 @@ struct CardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color.ghibliBackground)
+        .background(Color.claudeBackground)
         .cornerRadius(12)
-        .shadow(color: Color.ghibliInk.opacity(0.08), radius: 4, x: 0, y: 2)
+        .shadow(color: Color.claudeInk.opacity(0.08), radius: 4, x: 0, y: 2)
     }
 }
 
@@ -37,5 +37,5 @@ struct CardView: View {
         CardView(title: "Simple Card")
     }
     .padding()
-    .background(Color.ghibliBackground)
+    .background(Color.claudeBackground)
 }

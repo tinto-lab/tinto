@@ -76,7 +76,7 @@ struct CheckInSheetView: View {
             if checkInSucceeded {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 72))
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
                     .transition(.scale.combined(with: .opacity))
 
                 Text("Checked In!")
@@ -85,7 +85,7 @@ struct CheckInSheetView: View {
             } else {
                 Image(systemName: "checkmark.seal")
                     .font(.system(size: 56))
-                    .foregroundStyle(Color.ghibliInk)
+                    .foregroundStyle(Color.claudeInk)
 
                 VStack(spacing: 8) {
                     Text("Check in at")
@@ -194,7 +194,7 @@ struct ScanView: View {
                 }
             }
             .navigationTitle("Scan")
-            .background(Color.ghibliBackground.ignoresSafeArea())
+            .background(Color.claudeBackground.ignoresSafeArea())
             .sheet(item: $detectedToken) { token in
                 CheckInSheetView(
                     token: token,
