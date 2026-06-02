@@ -35,7 +35,7 @@ src/main/resources/
 ├── application.properties   # DB config, JWT config, auth provider client IDs
 ├── privateKey.pem           # RSA private key for signing JWTs (git-ignored, must be provisioned)
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
-└── db/migration/            # Flyway SQL migrations (V1–V9; no migration needed for programStartedAt — joined at query time)
+└── db/migration/            # Single Flyway migration: V1__schema.sql (all tables in one file — app is pre-production)
 ```
 
 ### Repository pattern
@@ -66,6 +66,7 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | GET | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
 | GET | `/vendors/{id}/qr-token` | Bearer | Generate signed QR JWT for owned vendor |
 | POST | `/vendors` | Bearer | Create a vendor |
+| PATCH | `/vendors/{id}` | Bearer (owner) | Update vendor info (name, contact, location); 403 if not owner |
 | POST | `/check-in` | Bearer | Validate QR JWT and record check-in; stamps loyalty card (400 if program deactivated and customer has no existing card) |
 | POST | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
 | GET | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program for a vendor |
@@ -88,6 +89,8 @@ cd tinto-backend
 ```
 
 Tests use a real PostgreSQL container (Testcontainers). Each test class truncates relevant tables in `@BeforeEach`. Use `runBlocking` for `@BeforeEach` setup and `runTest` for async test bodies. Test classes: `AuthResourceTest`, `UserResourceTest`, `VendorResourceTest`, `LoyaltyResourceTest`, `CheckInResourceTest`.
+
+**Always write tests for every new backend endpoint or repository method.** Add them to the relevant existing test class. Every endpoint needs at minimum: unauthenticated returns 401, happy path returns correct data, and any authorization checks (403, 404). Run `./gradlew test` after implementation to confirm all tests pass.
 
 ---
 
@@ -142,10 +145,6 @@ enum ExploreDestination: Hashable {
 }
 ```
 
-`ExploreView` owns the `navigationDestination` handler for all five. `CafeDetailView` uses `NavigationLink(value: ExploreDestination.reviews(cafe))` etc. — never implicit destination-based NavigationLinks. Do not add new destinations without adding a case here first.
-
-The Vendor Management tab uses a parallel path: `AppNavigationState.vendorManagementPath` as `VendorManagementDestination` values (two cases: `.vendorDetail(Vendor)` and `.createVendor`). `VendorManagementView` owns the `navigationDestination` handler for both.
-
 ### Tab structure
 
 `AppView` renders tabs conditionally by `authViewModel.activeRole`:
@@ -155,10 +154,7 @@ The Vendor Management tab uses a parallel path: `AppNavigationState.vendorManage
 The Vendors tab (`VendorManagementView`) replaces Explore for business users. `QRCodeView` now only displays the QR code and handles refresh — program management has moved to `VendorDetailView`.
 
 ### ViewModel ownership
-
-`CafeDetailView` receives `loyaltyVM: LoyaltyCardViewModel` and `reviewVM: ReviewViewModel` as `let` parameters — it does not create them. Both come from `CafeVMStore` (held by `ExploreView`), keyed by `cafe.id`, so the same VM instance survives back-navigation. Do not add `@State var someVM = SomeViewModel()` inside `CafeDetailView` or its descendants.
-
-`VendorDetailView` creates its own `VendorDetailViewModel` via `@State` in its `init` — this is intentional since vendor detail is always pushed fresh from the vendor list. `CreateVendorView` creates its own `CreateVendorViewModel` via `@State` for the same reason.
+**UI state ownership principle:** Keep `@State` as close to the leaf node as possible. Only lift state up when two or more sibling views genuinely need to share it. If a piece of state is only read and written by one view (or its private subviews), it belongs in that view — not in a parent, not in a ViewModel.
 
 ### Auth state in views
 

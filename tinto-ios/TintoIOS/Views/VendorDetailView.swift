@@ -1,54 +1,45 @@
 import SwiftUI
 
 struct VendorDetailView: View {
-    let vendor: Vendor
     @State private var viewModel: VendorDetailViewModel
     @State private var showCreateSheet = false
     @State private var goalCountInput = 5
 
     init(vendor: Vendor) {
-        self.vendor = vendor
         self._viewModel = State(initialValue: VendorDetailViewModel(vendor: vendor))
     }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                if viewModel.isLoading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                } else if viewModel.programs.isEmpty {
-                    emptyState
-                } else {
-                    ForEach(viewModel.programs) { program in
-                        ProgramRow(
-                            program: program,
-                            stats: viewModel.statsMap[program.id],
-                            isSaving: viewModel.isSaving,
-                            onToggleActive: {
-                                Task { await viewModel.setActive(!program.active, program: program) }
-                            }
-                        )
+            VStack(spacing: 24) {
+                VStack(spacing: 12) {
+                    HStack {
+                        Text("Venue")
+                            .font(.subheadline).fontWeight(.semibold)
+                            .foregroundStyle(Color.claudeSubtle)
+                        Spacer()
+                        NavigationLink(value: VendorManagementDestination.cafePreview(viewModel.vendor)) {
+                            Image(systemName: "pencil")
+                                .foregroundStyle(Color.claudeInk)
+                        }
                     }
+                    .padding(.horizontal, 4)
+                    VendorInfoCard(vendor: viewModel.vendor)
+                }
+
+                VStack(spacing: 12) {
+                    sectionHeader("Loyalty Programs", action: {
+                        goalCountInput = 5
+                        showCreateSheet = true
+                    })
+                    programsContent
                 }
             }
             .padding(20)
         }
         .background(Color.claudeBackground.ignoresSafeArea())
-        .navigationTitle(vendor.name)
+        .navigationTitle(viewModel.vendor.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    goalCountInput = 5
-                    showCreateSheet = true
-                } label: {
-                    Image(systemName: "plus")
-                        .foregroundStyle(Color.claudeInk)
-                }
-            }
-        }
         .task { await viewModel.load() }
         .sheet(isPresented: $showCreateSheet) {
             VendorProgramSheet(goalCount: $goalCountInput) {
@@ -68,9 +59,30 @@ struct VendorDetailView: View {
         }
     }
 
-    private var emptyState: some View {
+    @ViewBuilder
+    private var programsContent: some View {
+        if viewModel.isLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
+        } else if viewModel.programs.isEmpty {
+            emptyProgramsState
+        } else {
+            ForEach(viewModel.programs) { program in
+                ProgramRow(
+                    program: program,
+                    stats: viewModel.statsMap[program.id],
+                    isSaving: viewModel.isSaving,
+                    onToggleActive: {
+                        Task { await viewModel.setActive(!program.active, program: program) }
+                    }
+                )
+            }
+        }
+    }
+
+    private var emptyProgramsState: some View {
         VStack(spacing: 16) {
-            Spacer().frame(height: 40)
             Image(systemName: "star.circle")
                 .font(.system(size: 48))
                 .foregroundStyle(Color.claudeSubtle)
@@ -90,6 +102,75 @@ struct VendorDetailView: View {
         .frame(maxWidth: .infinity)
         .padding()
     }
+
+    private func sectionHeader(_ title: String, action: (() -> Void)? = nil, actionIcon: String = "plus") -> some View {
+        HStack {
+            Text(title)
+                .font(.subheadline).fontWeight(.semibold)
+                .foregroundStyle(Color.claudeSubtle)
+            Spacer()
+            if let action {
+                Button(action: action) {
+                    Image(systemName: actionIcon)
+                        .foregroundStyle(Color.claudeInk)
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+private struct VendorInfoCard: View {
+    let vendor: Vendor
+
+    private var hasAnyDetail: Bool {
+        vendor.address != nil || vendor.country != nil ||
+        vendor.email != nil || vendor.phoneNumber != nil ||
+        vendor.instagramUrl != nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !hasAnyDetail {
+                Text("No details yet")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.claudeSubtle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                if let address = vendor.address {
+                    infoRow(icon: "mappin", value: vendor.country.map { "\(address), \($0)" } ?? address)
+                } else if let country = vendor.country {
+                    infoRow(icon: "mappin", value: country)
+                }
+                if let email = vendor.email {
+                    infoRow(icon: "envelope", value: email)
+                }
+                if let phone = vendor.phoneNumber {
+                    infoRow(icon: "phone", value: phone)
+                }
+                if let instagram = vendor.instagramUrl {
+                    infoRow(icon: "camera", value: instagram)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white)
+        .cornerRadius(12)
+        .shadow(color: Color.claudeInk.opacity(0.06), radius: 4, y: 2)
+    }
+
+    private func infoRow(icon: String, value: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(Color.claudeSubtle)
+                .frame(width: 18)
+            Text(value)
+                .font(.subheadline)
+                .foregroundStyle(Color.claudeInk)
+        }
+    }
 }
 
 private struct ProgramRow: View {
@@ -97,6 +178,8 @@ private struct ProgramRow: View {
     let stats: ProgramStats?
     let isSaving: Bool
     let onToggleActive: () -> Void
+
+    @State private var showConfirmation = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -122,7 +205,7 @@ private struct ProgramRow: View {
                     .foregroundStyle(Color.claudeSubtle)
                 Spacer()
                 Button(program.active ? "Archive" : "Restore") {
-                    onToggleActive()
+                    showConfirmation = true
                 }
                 .font(.caption)
                 .fontWeight(.medium)
@@ -145,6 +228,48 @@ private struct ProgramRow: View {
         .background(Color.white)
         .cornerRadius(12)
         .shadow(color: Color.claudeInk.opacity(0.06), radius: 4, y: 2)
+        .fullScreenCover(isPresented: $showConfirmation) {
+            ZStack {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .onTapGesture { showConfirmation = false }
+                VStack(spacing: 20) {
+                    Text(program.active ? "Archive this program?" : "Restore this program?")
+                        .font(.headline)
+                        .foregroundStyle(Color.claudeInk)
+                    Text(program.active
+                         ? "Customers won't be able to earn new stamps. Existing loyalty cards won't be affected."
+                         : "Customers will be able to earn stamps on this program again.")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.claudeSubtle)
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 12) {
+                        Button("Cancel") {
+                            showConfirmation = false
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.claudeInk)
+                        .foregroundStyle(.white)
+                        .cornerRadius(10)
+                        Button(program.active ? "Yes, archive it" : "Yes, restore it") {
+                            showConfirmation = false
+                            onToggleActive()
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.claudeSand)
+                        .foregroundStyle(Color.red.opacity(0.85))
+                        .cornerRadius(10)
+                    }
+                }
+                .padding(24)
+                .background(Color.claudeBackground)
+                .cornerRadius(16)
+                .padding(.horizontal, 32)
+            }
+            .presentationBackground(.ultraThinMaterial)
+        }
     }
 
     private func statCell(_ label: String, count: Int) -> some View {
@@ -161,7 +286,6 @@ private struct ProgramRow: View {
         .padding(.vertical, 6)
     }
 }
-
 
 private struct VendorProgramSheet: View {
     @Binding var goalCount: Int

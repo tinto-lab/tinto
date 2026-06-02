@@ -30,6 +30,22 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         locationManager.delegate = self
     }
 
+    init(existingVendor: Vendor) {
+        super.init()
+        locationManager.delegate = self
+        name = existingVendor.name
+        address = existingVendor.address ?? ""
+        country = existingVendor.country ?? ""
+        email = existingVendor.email ?? ""
+        phoneNumber = existingVendor.phoneNumber ?? ""
+        instagramUrl = existingVendor.instagramUrl ?? ""
+        if let lat = existingVendor.latitude, let lon = existingVendor.longitude {
+            latitude = lat
+            longitude = lon
+            locationStatus = .granted
+        }
+    }
+
     func requestLocation() {
         locationStatus = .requesting
         let status = locationManager.authorizationStatus
@@ -62,6 +78,41 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor [weak self] in self?.locationStatus = .denied }
+    }
+
+    func updateVendor(id: UUID) async -> Vendor? {
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(id)") else { return nil }
+        struct Body: Encodable {
+            let name: String
+            let address: String?
+            let country: String?
+            let email: String?
+            let phoneNumber: String?
+            let instagramUrl: String?
+            let latitude: Double?
+            let longitude: Double?
+        }
+        let body = Body(
+            name: name.trimmingCharacters(in: .whitespaces),
+            address: address.isEmpty ? nil : address,
+            country: country.isEmpty ? nil : country,
+            email: email.isEmpty ? nil : email,
+            phoneNumber: phoneNumber.isEmpty ? nil : phoneNumber,
+            instagramUrl: instagramUrl.isEmpty ? nil : instagramUrl,
+            latitude: latitude,
+            longitude: longitude
+        )
+        guard let json = try? JSONEncoder().encode(body) else { return nil }
+        isSaving = true
+        error = nil
+        defer { isSaving = false }
+        do {
+            let data = try await APIClient.shared.patch(url, json: json)
+            return try JSONDecoder().decode(Vendor.self, from: data)
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
     }
 
     func createVendor() async -> Vendor? {

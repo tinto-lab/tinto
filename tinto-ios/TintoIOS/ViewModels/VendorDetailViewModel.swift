@@ -4,7 +4,7 @@ import Foundation
 @Observable
 @MainActor
 class VendorDetailViewModel {
-    let vendor: Vendor
+    var vendor: Vendor
 
     var programs: [LoyaltyProgram] = []
     var statsMap: [UUID: ProgramStats] = [:]

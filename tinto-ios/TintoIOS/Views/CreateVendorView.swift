@@ -1,9 +1,16 @@
 import SwiftUI
 
 struct CreateVendorView: View {
-    let onCreated: (Vendor) -> Void
-    @State private var viewModel = CreateVendorViewModel()
+    let existingVendor: Vendor?
+    let onSaved: (Vendor) -> Void
+    @State private var viewModel: CreateVendorViewModel
     @State private var showNameError = false
+
+    init(existingVendor: Vendor? = nil, onSaved: @escaping (Vendor) -> Void) {
+        self.existingVendor = existingVendor
+        self.onSaved = onSaved
+        self._viewModel = State(initialValue: existingVendor.map(CreateVendorViewModel.init(existingVendor:)) ?? CreateVendorViewModel())
+    }
 
     var body: some View {
         Form {
@@ -46,7 +53,7 @@ struct CreateVendorView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.claudeBackground.ignoresSafeArea())
-        .navigationTitle("New Venue")
+        .navigationTitle(existingVendor == nil ? "New Venue" : "Edit Venue")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -56,9 +63,13 @@ struct CreateVendorView: View {
                         return
                     }
                     Task {
-                        if let vendor = await viewModel.createVendor() {
-                            onCreated(vendor)
+                        let vendor: Vendor?
+                        if let existing = existingVendor {
+                            vendor = await viewModel.updateVendor(id: existing.id)
+                        } else {
+                            vendor = await viewModel.createVendor()
                         }
+                        if let vendor { onSaved(vendor) }
                     }
                 }
                 .bold()

@@ -6,6 +6,7 @@ struct CafeDetailView: View {
     var showCelebration: Bool = false
     let loyaltyVM: LoyaltyCardViewModel
     let reviewVM: ReviewViewModel
+    var editAction: (() -> Void)? = nil
 
     @State private var celebrationActive = false
     @State private var confettiID = UUID()
@@ -22,72 +23,55 @@ struct CafeDetailView: View {
                     .padding(.horizontal)
                     .padding(.top)
 
-                // Action buttons
-                HStack(spacing: 10) {
-                    NavigationLink(value: ExploreDestination.writeReview(cafe)) {
-                        Label("Write a Review", systemImage: "square.and.pencil")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.claudeInk)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-
-                    if authTokenStore.token != nil {
-                        NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
-                            Label("My Loyalty Card", systemImage: "creditcard")
+                // Action buttons — hidden in owner preview mode
+                if editAction == nil {
+                    HStack(spacing: 10) {
+                        NavigationLink(value: ExploreDestination.writeReview(cafe)) {
+                            Label("Write a Review", systemImage: "square.and.pencil")
                                 .font(.subheadline)
                                 .foregroundStyle(Color.claudeInk)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .clipShape(Capsule())
                                 .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
-                                .overlay(alignment: .topTrailing) {
-                                    if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
-                                        Circle()
-                                            .fill(Color.claudeCrail)
-                                            .frame(width: 8, height: 8)
-                                            .offset(x: 4, y: -4)
+                        }
+                        .buttonStyle(.plain)
+
+                        if authTokenStore.token != nil {
+                            NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
+                                Label("My Loyalty Card", systemImage: "creditcard")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.claudeInk)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
+                                    .overlay(alignment: .topTrailing) {
+                                        if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
+                                            Circle()
+                                                .fill(Color.claudeCrail)
+                                                .frame(width: 8, height: 8)
+                                                .offset(x: 4, y: -4)
+                                        }
                                     }
-                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+
+                // Review summary row
+                Group {
+                    if editAction != nil {
+                        reviewSummaryContent
+                    } else {
+                        NavigationLink(value: ExploreDestination.reviews(cafe)) {
+                            reviewSummaryContent
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal)
-
-                // Review summary row
-                NavigationLink(value: ExploreDestination.reviews(cafe)) {
-                    let count = reviewVM.summary?.totalCount ?? 0
-                    let avgText = count > 0
-                        ? String(format: "%.1f", reviewVM.summary!.averageRating)
-                        : "-"
-                    HStack(spacing: 0) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "star")
-                                .foregroundStyle(Color.claudeInk)
-                            Text(avgText)
-                                .bold()
-                                .foregroundStyle(Color.claudeInk)
-                        }
-                        .frame(maxWidth: .infinity)
-
-                        Rectangle()
-                            .frame(width: 1, height: 30)
-                            .foregroundStyle(.secondary.opacity(0.3))
-
-                        Text("\(count) \(count == 1 ? "review" : "reviews")")
-                            .foregroundStyle(Color.claudeSubtle)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .font(.subheadline)
-                    .padding(.vertical, 12)
-                    .background(Color(.systemBackground))
-                    .cornerRadius(10)
-                }
-                .buttonStyle(.plain)
                 .padding(.horizontal)
 
                 // Information Section
@@ -182,13 +166,48 @@ struct CafeDetailView: View {
         .background(Color.claudeBackground.ignoresSafeArea())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    shareContent()
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
+                if let editAction {
+                    Button(action: editAction) {
+                        Image(systemName: "pencil")
+                    }
+                } else {
+                    Button {
+                        shareContent()
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
                 }
             }
         }
+    }
+
+    private var reviewSummaryContent: some View {
+        let count = reviewVM.summary?.totalCount ?? 0
+        let avgText = count > 0
+            ? String(format: "%.1f", reviewVM.summary!.averageRating)
+            : "-"
+        return HStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "star")
+                    .foregroundStyle(Color.claudeInk)
+                Text(avgText)
+                    .bold()
+                    .foregroundStyle(Color.claudeInk)
+            }
+            .frame(maxWidth: .infinity)
+
+            Rectangle()
+                .frame(width: 1, height: 30)
+                .foregroundStyle(.secondary.opacity(0.3))
+
+            Text("\(count) \(count == 1 ? "review" : "reviews")")
+                .foregroundStyle(Color.claudeSubtle)
+                .frame(maxWidth: .infinity)
+        }
+        .font(.subheadline)
+        .padding(.vertical, 12)
+        .background(Color(.systemBackground))
+        .cornerRadius(10)
     }
 
     private func shareContent() {

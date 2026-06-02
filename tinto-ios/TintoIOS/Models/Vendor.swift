@@ -11,3 +11,20 @@ struct Vendor: Identifiable, Codable, Hashable {
     let latitude: Double?
     let longitude: Double?
 }
+
+extension Vendor {
+    func toCafe() -> Cafe {
+        Cafe(
+            id: id,
+            name: name,
+            address: address ?? "",
+            country: country ?? "",
+            instagramURL: instagramUrl,
+            email: email,
+            phoneNumber: phoneNumber,
+            location: (latitude != nil && longitude != nil)
+                ? Cafe.Location(latitude: latitude!, longitude: longitude!)
+                : nil
+        )
+    }
+}

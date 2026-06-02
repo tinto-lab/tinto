@@ -71,6 +71,30 @@ class VendorRepository {
         return rowToVendor(rows.first())
     }
 
+    suspend fun update(
+        id: UUID,
+        name: String,
+        instagramUrl: String? = null,
+        email: String? = null,
+        phoneNumber: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        country: String? = null,
+        address: String? = null,
+    ): Vendor? {
+        val rows = client.preparedQuery(
+            """
+            UPDATE vendors
+            SET name=$2, instagram_url=$3, email=$4, phone_number=$5,
+                latitude=$6, longitude=$7, country=$8, address=$9
+            WHERE id=$1
+            RETURNING id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at
+            """.trimIndent()
+        ).execute(Tuple.from(listOf(id, name, instagramUrl, email, phoneNumber, latitude, longitude, country, address)))
+            .awaitSuspending()
+        return rows.firstOrNull()?.let { rowToVendor(it) }
+    }
+
     suspend fun findById(id: UUID): Vendor? {
         val rows = client.preparedQuery(
             "SELECT id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at FROM vendors WHERE id = $1"

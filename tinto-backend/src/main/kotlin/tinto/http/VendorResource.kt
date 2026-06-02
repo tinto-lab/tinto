@@ -6,6 +6,7 @@ import jakarta.inject.Inject
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.NotFoundException
+import jakarta.ws.rs.PATCH
 import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.PathParam
@@ -90,11 +91,46 @@ class VendorResource {
             address = body.address,
         )
     }
+    @PATCH
+    @Authenticated
+    @Path("{id}")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun updateVendor(
+        @PathParam("id") id: UUID,
+        @Context sc: SecurityContext,
+        body: UpdateVendorRequest,
+    ): Vendor {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        return vendorRepository.update(
+            id = id,
+            name = body.name,
+            instagramUrl = body.instagramUrl,
+            email = body.email,
+            phoneNumber = body.phoneNumber,
+            latitude = body.latitude,
+            longitude = body.longitude,
+            country = body.country,
+            address = body.address,
+        ) ?: throw NotFoundException()
+    }
 }
 
 data class QrTokenResponse(val token: String)
 
 data class CreateVendorRequest(
+    val name: String,
+    val instagramUrl: String? = null,
+    val email: String? = null,
+    val phoneNumber: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val country: String? = null,
+    val address: String? = null,
+)
+
+data class UpdateVendorRequest(
     val name: String,
     val instagramUrl: String? = null,
     val email: String? = null,

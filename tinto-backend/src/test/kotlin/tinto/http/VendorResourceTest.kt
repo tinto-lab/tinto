@@ -182,4 +182,79 @@ class VendorResourceTest {
             .then()
             .statusCode(403)
     }
+
+    // --- PATCH /vendors/{id} ---
+
+    @Test
+    fun `PATCH vendors returns 401 without authentication`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Updated Name"}""")
+            .`when`().patch("/vendors/$vendorId")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `PATCH vendors updates and returns vendor when authenticated owner`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Renamed Grind","email":"hello@grind.com","country":"Australia"}""")
+            .`when`().patch("/vendors/$vendorId")
+            .then()
+            .statusCode(200)
+            .body("id", equalTo(vendorId.toString()))
+            .body("name", equalTo("Renamed Grind"))
+            .body("email", equalTo("hello@grind.com"))
+            .body("country", equalTo("Australia"))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `PATCH vendors clears optional fields when omitted`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Stripped Grind"}""")
+            .`when`().patch("/vendors/$vendorId")
+            .then()
+            .statusCode(200)
+            .body("name", equalTo("Stripped Grind"))
+            .body("email", equalTo(null as String?))
+            .body("phoneNumber", equalTo(null as String?))
+            .body("instagramUrl", equalTo(null as String?))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `PATCH vendors returns 404 for non-existent vendor`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Ghost Cafe"}""")
+            .`when`().patch("/vendors/${UUID.randomUUID()}")
+            .then()
+            .statusCode(404)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000088")
+    fun `PATCH vendors returns 403 when user does not own the vendor`() {
+        val otherOwnerId = UUID.fromString("00000000-0000-0000-0000-000000000088")
+        runBlocking {
+            client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
+                .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
+            client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
+                .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
+        }
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Stolen Name"}""")
+            .`when`().patch("/vendors/$vendorId")
+            .then()
+            .statusCode(403)
+    }
 }

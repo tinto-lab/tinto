@@ -91,6 +91,7 @@ Add a role to the user's account (Bearer token required, own account only).
 | `GET` | `/vendors/{id}` | — | Get a single vendor by ID |
 | `GET` | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
 | `POST` | `/vendors` | Bearer | Create a new vendor |
+| `PATCH` | `/vendors/{id}` | Bearer (owner) | Update vendor info (name, contact, location) |
 | `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor |
 
 `GET /vendors/mine` and `GET /vendors/{id}/qr-token` require a `BUSINESS` role. The QR token is an RS256-signed JWT (10 min expiry) containing `cafeId` and `cafeName` claims, suitable for rendering as a QR code.
@@ -207,7 +208,9 @@ open qr-checkin.png
 
 ### Vendor Management (Business mode)
 
-The Vendors tab (visible in Business mode) lists all owned venues. A `+` toolbar button (and a CTA on the empty state) opens a form to register a new venue — name, optional Instagram URL, email, phone, address, country, and GPS location. Tapping a venue opens `VendorDetailView`, which lists all loyalty programs for that vendor (newest first). Each program row shows its goal count, creation date, active/archived badge, per-program card counts (active, redeemable, redeemed), and an Archive/Restore button. A `+` toolbar button creates a new program with a custom check-in goal — creating a new program never modifies an existing one.
+The Vendors tab (visible in Business mode) lists all owned venues. A `+` toolbar button (and a CTA on the empty state) opens a form to register a new venue — name, optional Instagram URL, email, phone, address, country, and GPS location. Tapping a venue opens `VendorDetailView`, which has two sections: **Venue** (shows contact and location details) and **Loyalty Programs** (lists all programs, newest first). Each program row shows its goal count, creation date, active/archived badge, per-program card counts (active, redeemable, redeemed), and an Archive/Restore button. Tapping Archive or Restore shows a full-screen confirmation dialog (blurred background, consequence message) before any change is committed; tapping outside the dialog or Cancel leaves the program unchanged. A `+` in the Loyalty Programs section header creates a new program with a custom check-in goal.
+
+Tapping the pencil icon in the Venue section header opens a customer-perspective preview of the venue (`CafeDetailView`) with a pencil toolbar button. Tapping that pencil opens the edit form pre-filled with the current venue data; saving calls `PATCH /vendors/{id}` and returns to the venue detail screen with updated info.
 
 ### QR Code Display (Business mode)
 

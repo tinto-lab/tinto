@@ -64,6 +64,23 @@ struct VendorManagementView: View {
                         navigationState.vendorManagementPath = [.vendorDetail(vendor)]
                         Task { await viewModel.load() }
                     }
+                case .cafePreview(let vendor):
+                    CafeDetailView(
+                        cafe: vendor.toCafe(),
+                        loyaltyVM: LoyaltyCardViewModel(),
+                        reviewVM: ReviewViewModel(),
+                        editAction: {
+                            navigationState.vendorManagementPath.append(.editVendor(vendor))
+                        }
+                    )
+                case .editVendor(let vendor):
+                    CreateVendorView(existingVendor: vendor) { updatedVendor in
+                        var path = navigationState.vendorManagementPath
+                        path.removeLast(2)
+                        if !path.isEmpty { path[path.count - 1] = .vendorDetail(updatedVendor) }
+                        navigationState.vendorManagementPath = path
+                        Task { await viewModel.load() }
+                    }
                 }
             }
         }

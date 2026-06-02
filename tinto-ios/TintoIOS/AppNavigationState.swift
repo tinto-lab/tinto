@@ -7,6 +7,8 @@ enum AppTab: Hashable {
 enum VendorManagementDestination: Hashable {
     case vendorDetail(Vendor)
     case createVendor
+    case cafePreview(Vendor)
+    case editVendor(Vendor)
 }
 
 enum ExploreDestination: Hashable {

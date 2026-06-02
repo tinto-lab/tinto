@@ -131,6 +131,7 @@ All vendor endpoints are public except where noted.
 | `GET` | `/vendors/{id}` | — | Get a single vendor by ID (404 if not found) |
 | `GET` | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
 | `POST` | `/vendors` | Bearer | Create a new vendor |
+| `PATCH` | `/vendors/{id}` | Bearer (owner) | Update vendor info; 403 if not owner, 404 if not found |
 | `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor (403 if not owner) |
 
 ### Loyalty
@@ -251,7 +252,7 @@ Tests use Testcontainers and spin up a real PostgreSQL 18 instance automatically
 
 ## Database
 
-Migrations live in `src/main/resources/db/migration/`. Flyway applies them at startup (`migrate-at-start=true`).
+The full schema lives in a single migration file: `src/main/resources/db/migration/V1__schema.sql`. Flyway applies it at startup (`migrate-at-start=true`). A human-readable schema reference is in `SCHEMA.md`.
 
 | Table | Description |
 |-------|-------------|

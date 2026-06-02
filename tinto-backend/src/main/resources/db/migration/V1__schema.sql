@@ -1,0 +1,69 @@
+CREATE TABLE users (
+    id          UUID        PRIMARY KEY DEFAULT uuidv7(),
+    email       TEXT        NOT NULL,
+    name        TEXT,
+    provider    TEXT        NOT NULL,
+    provider_id TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (provider, provider_id)
+);
+
+CREATE TABLE user_roles (
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role    TEXT NOT NULL,
+    PRIMARY KEY (user_id, role)
+);
+
+CREATE TABLE vendors (
+    id            UUID             PRIMARY KEY DEFAULT uuidv7(),
+    owner_id      UUID             NOT NULL REFERENCES users(id),
+    name          TEXT             NOT NULL,
+    instagram_url TEXT,
+    email         TEXT,
+    phone_number  TEXT,
+    latitude      DOUBLE PRECISION,
+    longitude     DOUBLE PRECISION,
+    country       TEXT,
+    address       TEXT,
+    created_at    TIMESTAMPTZ      NOT NULL DEFAULT now()
+);
+
+CREATE TABLE loyalty_programs (
+    id         UUID        PRIMARY KEY DEFAULT uuidv7(),
+    vendor_id  UUID        NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+    goal_count INT         NOT NULL,
+    is_active  BOOLEAN     NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE loyalty_cards (
+    id          UUID        PRIMARY KEY DEFAULT uuidv7(),
+    customer_id UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    vendor_id   UUID        NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+    program_id  UUID        NOT NULL REFERENCES loyalty_programs(id) ON DELETE CASCADE,
+    stamp_count INT         NOT NULL DEFAULT 0,
+    status      TEXT        NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'redeemable', 'redeemed')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ON loyalty_cards(customer_id, vendor_id, status);
+
+CREATE TABLE check_ins (
+    id            UUID        PRIMARY KEY DEFAULT uuidv7(),
+    user_id       UUID        NOT NULL REFERENCES users(id),
+    cafe_id       TEXT        NOT NULL,
+    qr_jti        TEXT        NOT NULL UNIQUE,
+    checked_in_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at    TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE vendor_reviews (
+    id          UUID        PRIMARY KEY DEFAULT uuidv7(),
+    vendor_id   UUID        NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+    customer_id UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rating      INT         NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment     TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ON vendor_reviews(vendor_id, created_at DESC);
