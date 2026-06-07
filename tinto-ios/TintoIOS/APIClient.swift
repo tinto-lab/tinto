@@ -1,7 +1,22 @@
 import Foundation
 
-struct APIClient {
-    static let shared = APIClient()
+protocol APIClientProtocol {
+    func get(_ url: URL) async throws -> Data
+    func post(_ url: URL, json: Data?) async throws -> Data
+    func patch(_ url: URL, json: Data) async throws -> Data
+    func delete(_ url: URL) async throws -> Data
+    func postMultipart(_ url: URL, fieldName: String, data: Data, mimeType: String, fileName: String) async throws -> Data
+    func patchMultipart(_ url: URL, fieldName: String, data: Data, mimeType: String, fileName: String) async throws -> Data
+}
+
+extension APIClientProtocol {
+    func post(_ url: URL, json: Data? = nil) async throws -> Data {
+        try await post(url, json: json)
+    }
+}
+
+struct APIClient: APIClientProtocol {
+    nonisolated static let shared: APIClientProtocol = APIClient()
 
     struct APIError: LocalizedError {
         let statusCode: Int
@@ -9,11 +24,11 @@ struct APIClient {
         var errorDescription: String? { message }
     }
 
-    func get(_ url: URL) async throws -> Data {
+    nonisolated func get(_ url: URL) async throws -> Data {
         try await execute(URLRequest(url: url))
     }
 
-    func post(_ url: URL, json: Data? = nil) async throws -> Data {
+    nonisolated func post(_ url: URL, json: Data? = nil) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         if let json {
@@ -23,7 +38,7 @@ struct APIClient {
         return try await execute(request)
     }
 
-    func patch(_ url: URL, json: Data) async throws -> Data {
+    nonisolated func patch(_ url: URL, json: Data) async throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -31,9 +46,38 @@ struct APIClient {
         return try await execute(request)
     }
 
-    private func execute(_ request: URLRequest) async throws -> Data {
+    nonisolated func delete(_ url: URL) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        return try await execute(request)
+    }
+
+    nonisolated func postMultipart(_ url: URL, fieldName: String, data: Data, mimeType: String, fileName: String) async throws -> Data {
+        try await executeMultipart(url, method: "POST", fieldName: fieldName, data: data, mimeType: mimeType, fileName: fileName)
+    }
+
+    nonisolated func patchMultipart(_ url: URL, fieldName: String, data: Data, mimeType: String, fileName: String) async throws -> Data {
+        try await executeMultipart(url, method: "PATCH", fieldName: fieldName, data: data, mimeType: mimeType, fileName: fileName)
+    }
+
+    nonisolated private func executeMultipart(_ url: URL, method: String, fieldName: String, data: Data, mimeType: String, fileName: String) async throws -> Data {
+        let boundary = UUID().uuidString
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(fileName)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
+        body.append(data)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        request.httpBody = body
+        return try await execute(request)
+    }
+
+    nonisolated private func execute(_ request: URLRequest) async throws -> Data {
         var req = request
-        if let token = AuthTokenStore.shared.token {
+        if let token = await AuthTokenStore.shared.token {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         let (data, response) = try await URLSession.shared.data(for: req)
@@ -64,5 +108,19 @@ extension JSONDecoder {
             )
         }
         return d
+    }()
+}
+
+extension JSONEncoder {
+    static let api: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        e.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(f.string(from: date))
+        }
+        return e
     }()
 }

@@ -11,9 +11,13 @@ import GoogleSignInSwift
 
 struct ProfileView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
-    @State private var profileViewModel = ProfileViewModel()
+    @State private var profileViewModel: ProfileViewModel
     @State private var roleToConfirm: User.UserType?
     @AppStorage("colorScheme") private var colorSchemePreference = "system"
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self._profileViewModel = State(initialValue: ProfileViewModel(apiClient: apiClient))
+    }
 
     var body: some View {
         NavigationStack {
@@ -182,32 +186,42 @@ struct ProfileView: View {
 // MARK: - Previews
 
 #Preview("Not Authenticated") {
-    ProfileView()
-        .environment(AuthenticationViewModel())
+    let _ = GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: "preview-id")
+    let mockAuth = MockAuthenticationService()
+    let authVM = AuthenticationViewModel(authService: mockAuth)
+    let mockAPI = MockAPIClient()
+    ProfileView(apiClient: mockAPI)
+        .environment(authVM)
 }
 
 #Preview("Authenticated - Customer active") {
-    let viewModel = AuthenticationViewModel()
-    viewModel.currentUser = User(
+    let _ = GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: "preview-id")
+    let mockAuth = MockAuthenticationService()
+    let authVM = AuthenticationViewModel(authService: mockAuth)
+    let _ = authVM.currentUser = User(
         id: UUID(),
         name: "John Doe",
         email: "john.doe@example.com",
         userTypes: [.customer]
     )
-    viewModel.activeRole = .customer
-    return ProfileView()
-        .environment(viewModel)
+    let _ = authVM.activeRole = .customer
+    let mockAPI = MockAPIClient()
+    ProfileView(apiClient: mockAPI)
+        .environment(authVM)
 }
 
 #Preview("Authenticated - Both roles, Business active") {
-    let viewModel = AuthenticationViewModel()
-    viewModel.currentUser = User(
+    let _ = GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: "preview-id")
+    let mockAuth = MockAuthenticationService()
+    let authVM = AuthenticationViewModel(authService: mockAuth)
+    let _ = authVM.currentUser = User(
         id: UUID(),
         name: "Coffee Shop Owner",
         email: "owner@coffeeshop.com",
         userTypes: [.customer, .business]
     )
-    viewModel.activeRole = .business
-    return ProfileView()
-        .environment(viewModel)
+    let _ = authVM.activeRole = .business
+    let mockAPI = MockAPIClient()
+    ProfileView(apiClient: mockAPI)
+        .environment(authVM)
 }

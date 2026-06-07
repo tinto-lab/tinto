@@ -83,6 +83,23 @@ private struct ReviewRow: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding()
+    }
+}
+
+#Preview {
+    let mockAPI = MockAPIClient(getStub: { url in
+        if url.absoluteString.contains("/reviews/summary") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleReviewSummary)
+        } else {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleReviews)
+        }
+    })
+    let reviewVM = ReviewViewModel(apiClient: mockAPI)
+    
+    NavigationStack {
+        ReviewsView(
+            cafe: PreviewMocks.sampleCafe,
+            viewModel: reviewVM
+        )
     }
 }

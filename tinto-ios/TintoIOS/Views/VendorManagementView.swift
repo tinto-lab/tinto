@@ -2,7 +2,11 @@ import SwiftUI
 
 struct VendorManagementView: View {
     @Environment(AppNavigationState.self) private var navigationState
-    @State private var viewModel = VendorManagementViewModel()
+    @State private var viewModel: VendorManagementViewModel
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self._viewModel = State(initialValue: VendorManagementViewModel(apiClient: apiClient))
+    }
 
     var body: some View {
         @Bindable var navigationState = navigationState
@@ -86,4 +90,12 @@ struct VendorManagementView: View {
         }
         .task { await viewModel.load() }
     }
+}
+
+#Preview {
+    let mockAPI = MockAPIClient(getStub: { url in
+        try JSONEncoder.api.encode([PreviewMocks.sampleVendor])
+    })
+    VendorManagementView(apiClient: mockAPI)
+        .environment(AppNavigationState())
 }

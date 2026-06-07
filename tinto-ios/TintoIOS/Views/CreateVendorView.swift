@@ -6,10 +6,14 @@ struct CreateVendorView: View {
     @State private var viewModel: CreateVendorViewModel
     @State private var showNameError = false
 
-    init(existingVendor: Vendor? = nil, onSaved: @escaping (Vendor) -> Void) {
+    init(existingVendor: Vendor? = nil, apiClient: APIClientProtocol = APIClient.shared, onSaved: @escaping (Vendor) -> Void) {
         self.existingVendor = existingVendor
         self.onSaved = onSaved
-        self._viewModel = State(initialValue: existingVendor.map(CreateVendorViewModel.init(existingVendor:)) ?? CreateVendorViewModel())
+        if let existing = existingVendor {
+            self._viewModel = State(initialValue: CreateVendorViewModel(existingVendor: existing, apiClient: apiClient))
+        } else {
+            self._viewModel = State(initialValue: CreateVendorViewModel(apiClient: apiClient))
+        }
     }
 
     var body: some View {
@@ -124,5 +128,19 @@ struct CreateVendorView: View {
             Label("Location unavailable", systemImage: "location.slash")
                 .foregroundStyle(Color.claudeSubtle)
         }
+    }
+}
+
+#Preview("Create Venue") {
+    let mockAPI = MockAPIClient()
+    NavigationStack {
+        CreateVendorView(apiClient: mockAPI) { _ in }
+    }
+}
+
+#Preview("Edit Venue") {
+    let mockAPI = MockAPIClient()
+    NavigationStack {
+        CreateVendorView(existingVendor: PreviewMocks.sampleVendor, apiClient: mockAPI) { _ in }
     }
 }

@@ -2,10 +2,15 @@ import SwiftUI
 import CoreLocation
 
 struct ExploreView: View {
-    @State var viewModel = ExploreViewModel()
+    @State var viewModel: ExploreViewModel
     @State private var vmStore = CafeVMStore()
     @Environment(AppNavigationState.self) private var navigationState
     let userLocation: CLLocationCoordinate2D?
+
+    init(userLocation: CLLocationCoordinate2D?, apiClient: APIClientProtocol = APIClient.shared) {
+        self.userLocation = userLocation
+        self._viewModel = State(initialValue: ExploreViewModel(apiClient: apiClient))
+    }
 
     var body: some View {
         @Bindable var navigationState = navigationState
@@ -86,7 +91,10 @@ struct ExploreView: View {
 }
 
 #Preview {
-    ExploreView(userLocation: nil)
+    let mockAPI = MockAPIClient(getStub: { url in
+        try JSONEncoder.api.encode([PreviewMocks.sampleCafe])
+    })
+    ExploreView(userLocation: nil, apiClient: mockAPI)
         .environment(AppNavigationState())
         .environment(AuthTokenStore.shared)
 }

@@ -6,6 +6,12 @@ import SwiftUI
 @Observable
 @MainActor
 class QRCodeViewModel {
+    private let apiClient: APIClientProtocol
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self.apiClient = apiClient
+    }
+
     var vendors: [Vendor] = []
     var selectedVendor: Vendor? {
         didSet {
@@ -23,7 +29,7 @@ class QRCodeViewModel {
         error = nil
         guard let url = URL(string: "\(Config.baseURL)/vendors/mine") else { return }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             vendors = try JSONDecoder().decode([Vendor].self, from: data)
             if selectedVendor == nil { selectedVendor = vendors.first }
         } catch {
@@ -35,7 +41,7 @@ class QRCodeViewModel {
         error = nil
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendor.id)/qr-token") else { return }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             let response = try JSONDecoder().decode(QRTokenResponse.self, from: data)
             qrImage = makeQRImage(from: response.token)
             scheduleRefresh(for: vendor)

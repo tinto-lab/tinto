@@ -249,7 +249,10 @@ private struct EmptyCardState: View {
 
 @MainActor
 private func makeVM(_ cards: [LoyaltyCard]) -> LoyaltyCardViewModel {
-    let vm = LoyaltyCardViewModel()
+    let mockAPI = MockAPIClient(getStub: { url in
+        try JSONEncoder.api.encode(cards)
+    })
+    let vm = LoyaltyCardViewModel(apiClient: mockAPI)
     vm.cards = cards
     return vm
 }

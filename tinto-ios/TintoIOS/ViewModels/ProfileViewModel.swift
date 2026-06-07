@@ -3,6 +3,12 @@ import Observation
 
 @Observable
 class ProfileViewModel {
+    private let apiClient: APIClientProtocol
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self.apiClient = apiClient
+    }
+
     var isLoading = false
     var error: String?
 
@@ -19,7 +25,7 @@ class ProfileViewModel {
         error = nil
         defer { isLoading = false }
         do {
-            let data = try await APIClient.shared.post(url, json: json)
+            let data = try await apiClient.post(url, json: json)
             authViewModel.updateUser(try JSONDecoder().decode(User.self, from: data))
             authViewModel.setActiveRole(role)
         } catch let apiError as APIClient.APIError where apiError.statusCode == 404 {

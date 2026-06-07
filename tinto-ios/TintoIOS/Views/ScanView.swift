@@ -176,6 +176,11 @@ struct ScanView: View {
     @State private var detectedToken: DetectedToken?
     @State private var isActive = false
     @Environment(AppNavigationState.self) private var navigationState
+    private let apiClient: APIClientProtocol
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self.apiClient = apiClient
+    }
 
     var body: some View {
         NavigationStack {
@@ -296,7 +301,7 @@ struct ScanView: View {
         struct Body: Encodable { let qrToken: String }
         let json = try JSONEncoder().encode(Body(qrToken: token))
         do {
-            _ = try await APIClient.shared.post(url, json: json)
+            _ = try await apiClient.post(url, json: json)
         } catch let error as APIClient.APIError {
             throw CheckInError.server(error.message)
         }
@@ -308,7 +313,7 @@ struct ScanView: View {
             throw CheckInError.invalidToken
         }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             return try JSONDecoder().decode(Cafe.self, from: data)
         } catch {
             throw CheckInError.failed
@@ -317,5 +322,7 @@ struct ScanView: View {
 }
 
 #Preview {
-    ScanView()
+    let mockAPI = MockAPIClient()
+    ScanView(apiClient: mockAPI)
+        .environment(AppNavigationState())
 }

@@ -12,7 +12,7 @@ tinto/
 
 ## tinto-backend
 
-**Stack:** Quarkus 3.x · Kotlin · Java 25 · PostgreSQL 18 · Flyway · SmallRye JWT · Vert.x reactive SQL client
+**Stack:** Quarkus 3.x · Kotlin · Java 25 · PostgreSQL 18 · Flyway · SmallRye JWT · Vert.x reactive SQL client · Google Cloud Storage
 
 **Build tool:** Gradle — always use `./gradlew`, never Maven.
 
@@ -23,19 +23,25 @@ src/main/kotlin/tinto/
 ├── auth/          # AuthResource, AuthService, TokenVerifier (Google/Apple OAuth → Tinto JWT)
 ├── db/            # Repositories: UserRepository, VendorRepository, CheckInRepository,
 │                  #               LoyaltyProgramRepository, LoyaltyCardRepository,
-│                  #               VendorReviewRepository
+│                  #               VendorReviewRepository, VendorPhotoRepository
 ├── http/          # JAX-RS resources: AuthResource, UserResource, VendorResource,
-│                  #                   CheckInResource, LoyaltyResource, VendorReviewResource
+│                  #                   CheckInResource, LoyaltyResource, VendorReviewResource,
+│                  #                   VendorPhotoResource
 ├── model/         # Plain data classes: User, Vendor, Role (enum),
 │                  #                     LoyaltyProgram, LoyaltyCard, LoyaltyCardStatus (enum),
-│                  #                     ProgramStats, VendorReview, ReviewSummary, CreateReviewRequest
+│                  #                     ProgramStats, VendorReview, ReviewSummary, CreateReviewRequest,
+│                  #                     VendorPhoto
+├── storage/       # Photo storage: PhotoStorageService (interface), GcsPhotoStorageService (impl)
+│                  # Dev auto-starts fsouza/fake-gcs-server via Testcontainers; prod uses GCS ADC
 └── DevDataSeeder  # Dev-only startup seeder (runs only in DEVELOPMENT launch mode)
 
 src/main/resources/
-├── application.properties   # DB config, JWT config, auth provider client IDs
+├── application.properties   # DB config, JWT config, auth provider client IDs, GCS storage config
 ├── privateKey.pem           # RSA private key for signing JWTs (git-ignored, must be provisioned)
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
-└── db/migration/            # Single Flyway migration: V1__schema.sql (all tables in one file — app is pre-production)
+└── db/migration/
+    ├── V1__schema.sql        # All core tables (users, vendors, loyalty, reviews)
+    └── V2__vendor_photos.sql # vendor_photos table
 ```
 
 ### Repository pattern
@@ -78,6 +84,11 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | GET | `/vendors/{vendorId}/reviews` | — | List reviews for a vendor (newest first) |
 | GET | `/vendors/{vendorId}/reviews/summary` | — | Average rating + total count |
 | POST | `/vendors/{vendorId}/reviews` | Bearer | Submit a review (rating 1–5, optional comment) |
+| GET | `/vendors/{vendorId}/photos` | — | List photos for a vendor |
+| GET | `/vendors/{vendorId}/photos/{photoId}/content` | — | Fetch raw image bytes for a photo (streams from storage) |
+| POST | `/vendors/{vendorId}/photos` | Bearer (owner) | Upload a photo (`multipart/form-data`, field: `photo`) |
+| PATCH | `/vendors/{vendorId}/photos/{photoId}` | Bearer (owner) | Replace a photo's file |
+| DELETE | `/vendors/{vendorId}/photos/{photoId}` | Bearer (owner) | Delete a photo |
 
 ### Running & testing
 
@@ -88,7 +99,13 @@ cd tinto-backend
 ./gradlew :scripts:generateQR # generate a test QR code PNG
 ```
 
-Tests use a real PostgreSQL container (Testcontainers). Each test class truncates relevant tables in `@BeforeEach`. Use `runBlocking` for `@BeforeEach` setup and `runTest` for async test bodies. Test classes: `AuthResourceTest`, `UserResourceTest`, `VendorResourceTest`, `LoyaltyResourceTest`, `CheckInResourceTest`.
+Tests use real containers (Testcontainers) — Docker must be running. Each test class truncates relevant tables in `@BeforeEach`. Use `runBlocking` for `@BeforeEach` setup and `runTest` for async test bodies. Test classes: `AuthResourceTest`, `UserResourceTest`, `VendorResourceTest`, `LoyaltyResourceTest`, `CheckInResourceTest`, `VendorPhotoResourceTest`.
+
+Photo upload tests additionally declare `@QuarkusTestResource(FakeGcsTestResource::class)` which starts a `fsouza/fake-gcs-server` container and injects the GCS endpoint config before the app starts.
+
+### Photo storage pattern
+
+`GcsPhotoStorageService` is the single implementation of `PhotoStorageService`. It reads injected `@ConfigProperty` fields on the Quarkus main thread (bean creation), then builds the `Storage` client lazily via Kotlin `by lazy {}` (safe to dereference on IO threads). Do NOT use a separate CDI `@Produces` method for the `Storage` bean — this causes `SRCFG00015` class-loader errors when the lazy bean is first resolved on a `Dispatchers.IO` thread.
 
 **Always write tests for every new backend endpoint or repository method.** Add them to the relevant existing test class. Every endpoint needs at minimum: unauthenticated returns 401, happy path returns correct data, and any authorization checks (403, 404). Run `./gradlew test` after implementation to confirm all tests pass.
 

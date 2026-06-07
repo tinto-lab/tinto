@@ -10,11 +10,29 @@ struct CafeDetailView: View {
 
     @State private var celebrationActive = false
     @State private var confettiID = UUID()
+    @State private var photoVM: VendorPhotoViewModel
     @Environment(AuthTokenStore.self) private var authTokenStore
+
+    init(cafe: Cafe, showCelebration: Bool = false, loyaltyVM: LoyaltyCardViewModel, reviewVM: ReviewViewModel, editAction: (() -> Void)? = nil, apiClient: APIClientProtocol = APIClient.shared) {
+        self.cafe = cafe
+        self.showCelebration = showCelebration
+        self.loyaltyVM = loyaltyVM
+        self.reviewVM = reviewVM
+        self.editAction = editAction
+        self._photoVM = State(initialValue: VendorPhotoViewModel(vendorId: cafe.id, apiClient: apiClient))
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                // Photo section — hero carousel (customer) or edit slots (vendor)
+                if editAction != nil {
+                    PhotoEditSlotsView(vm: photoVM)
+                        .padding(.top, 8)
+                } else {
+                    PhotoCarouselView(photos: photoVM.photos)
+                }
+
                 // Header with cafe name
                 Text(cafe.name)
                     .font(.largeTitle)
@@ -76,7 +94,7 @@ struct CafeDetailView: View {
 
                 // Information Section
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Information")
+                    Text("About")
                         .font(.title2)
                         .bold()
                         .padding(.horizontal)
@@ -140,6 +158,7 @@ struct CafeDetailView: View {
         .task(id: cafe.id) {
             await loyaltyVM.load(vendorId: cafe.id, statuses: ["active", "redeemable"])
             await reviewVM.fetchSummary(vendorId: cafe.id)
+            await photoVM.load()
         }
         .onChange(of: showCelebration) { _, newValue in
             if newValue { Task { await loyaltyVM.load(vendorId: cafe.id, statuses: ["active", "redeemable"]) } }
@@ -259,33 +278,49 @@ struct InfoRow: View {
 }
 
 #Preview("Unauthenticated") {
+    let mockAPI = MockAPIClient(getStub: { url in
+        if url.absoluteString.contains("/loyalty/cards/mine") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleCards)
+        } else if url.absoluteString.contains("/reviews/summary") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleReviewSummary)
+        } else if url.absoluteString.contains("/photos") {
+            return try JSONEncoder.api.encode(PreviewMocks.samplePhotos)
+        }
+        return Data()
+    })
+    let loyaltyVM = LoyaltyCardViewModel(apiClient: mockAPI)
+    let reviewVM = ReviewViewModel(apiClient: mockAPI)
     NavigationStack {
         CafeDetailView(
-            cafe: Cafe(
-                id: UUID(), name: "Sample Cafe", address: "123 Main Street, Downtown",
-                country: "United States", instagramURL: "https://instagram.com/samplecafe",
-                email: "hello@samplecafe.com", phoneNumber: "+1 234 567 8900",
-                location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
-            ),
-            loyaltyVM: LoyaltyCardViewModel(),
-            reviewVM: ReviewViewModel()
+            cafe: PreviewMocks.sampleCafe,
+            loyaltyVM: loyaltyVM,
+            reviewVM: reviewVM,
+            apiClient: mockAPI
         )
     }
     .environment(AuthTokenStore.shared)
 }
 
 #Preview("Authenticated - Active Card") {
-    AuthTokenStore.shared.token = "preview-token"
-    return NavigationStack {
+    let _ = AuthTokenStore.shared.token = "preview-token"
+    let mockAPI = MockAPIClient(getStub: { url in
+        if url.absoluteString.contains("/loyalty/cards/mine") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleCards)
+        } else if url.absoluteString.contains("/reviews/summary") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleReviewSummary)
+        } else if url.absoluteString.contains("/photos") {
+            return try JSONEncoder.api.encode(PreviewMocks.samplePhotos)
+        }
+        return Data()
+    })
+    let loyaltyVM = LoyaltyCardViewModel(apiClient: mockAPI)
+    let reviewVM = ReviewViewModel(apiClient: mockAPI)
+    NavigationStack {
         CafeDetailView(
-            cafe: Cafe(
-                id: UUID(), name: "Sample Cafe", address: "123 Main Street, Downtown",
-                country: "United States", instagramURL: "https://instagram.com/samplecafe",
-                email: "hello@samplecafe.com", phoneNumber: "+1 234 567 8900",
-                location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
-            ),
-            loyaltyVM: LoyaltyCardViewModel(),
-            reviewVM: ReviewViewModel()
+            cafe: PreviewMocks.sampleCafe,
+            loyaltyVM: loyaltyVM,
+            reviewVM: reviewVM,
+            apiClient: mockAPI
         )
     }
     .environment(AuthTokenStore.shared)

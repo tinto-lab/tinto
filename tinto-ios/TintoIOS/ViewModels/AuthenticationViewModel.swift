@@ -20,11 +20,12 @@ class AuthenticationViewModel {
         currentUser != nil
     }
 
-    private let authService = AuthenticationService()
+    private let authService: AuthenticationServiceProtocol
     private let userDefaultsKey = "currentUser"
     private let activeRoleKey = "activeRole"
 
-    init() {
+    init(authService: AuthenticationServiceProtocol = AuthenticationService()) {
+        self.authService = authService
         loadSavedUser()
         loadActiveRole()
     }

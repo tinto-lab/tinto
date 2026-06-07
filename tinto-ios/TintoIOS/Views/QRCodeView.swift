@@ -1,9 +1,13 @@
 import SwiftUI
 
 struct QRCodeView: View {
-    @State private var viewModel = QRCodeViewModel()
+    @State private var viewModel: QRCodeViewModel
     @State private var refreshDisabled = false
     @State private var isRefreshing = false
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self._viewModel = State(initialValue: QRCodeViewModel(apiClient: apiClient))
+    }
 
     var body: some View {
         NavigationStack {
@@ -87,5 +91,13 @@ struct QRCodeView: View {
 }
 
 #Preview {
-    QRCodeView()
+    let mockAPI = MockAPIClient(getStub: { url in
+        if url.absoluteString.contains("/vendors/mine") {
+            return try JSONEncoder.api.encode([PreviewMocks.sampleVendor])
+        } else if url.absoluteString.contains("/qr-token") {
+            return try JSONSerialization.data(withJSONObject: ["token": "dummy-qr-token"])
+        }
+        return Data()
+    })
+    QRCodeView(apiClient: mockAPI)
 }

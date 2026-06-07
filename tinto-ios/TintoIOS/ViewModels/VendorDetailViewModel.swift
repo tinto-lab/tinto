@@ -14,8 +14,11 @@ class VendorDetailViewModel {
 
     var currentProgram: LoyaltyProgram? { programs.first }
 
-    init(vendor: Vendor) {
+    private let apiClient: APIClientProtocol
+
+    init(vendor: Vendor, apiClient: APIClientProtocol = APIClient.shared) {
         self.vendor = vendor
+        self.apiClient = apiClient
     }
 
     func load() async {
@@ -34,7 +37,7 @@ class VendorDetailViewModel {
         error = nil
         defer { isSaving = false }
         do {
-            _ = try await APIClient.shared.post(url, json: json)
+            _ = try await apiClient.post(url, json: json)
             await fetchPrograms()
             await fetchAllStats()
         } catch {
@@ -50,7 +53,7 @@ class VendorDetailViewModel {
         error = nil
         defer { isSaving = false }
         do {
-            let data = try await APIClient.shared.patch(url, json: json)
+            let data = try await apiClient.patch(url, json: json)
             let updated = try JSONDecoder.api.decode(LoyaltyProgram.self, from: data)
             if let idx = programs.firstIndex(where: { $0.id == program.id }) {
                 programs[idx] = updated
@@ -63,7 +66,7 @@ class VendorDetailViewModel {
     private func fetchPrograms() async {
         guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(vendor.id)/all") else { return }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             programs = try JSONDecoder.api.decode([LoyaltyProgram].self, from: data)
         } catch {
             self.error = error.localizedDescription
@@ -81,7 +84,7 @@ class VendorDetailViewModel {
     private func fetchStats(for program: LoyaltyProgram) async {
         guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(program.id)/stats") else { return }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             let stats = try JSONDecoder.api.decode(ProgramStats.self, from: data)
             statsMap[program.id] = stats
         } catch {

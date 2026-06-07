@@ -3,7 +3,7 @@ import Observation
 
 @Observable
 class AuthTokenStore {
-    static let shared = AuthTokenStore()
+    nonisolated static let shared = AuthTokenStore()
 
     var token: String? {
         didSet {
@@ -12,7 +12,7 @@ class AuthTokenStore {
         }
     }
 
-    private init() {
+    nonisolated private init() {
         token = UserDefaults.standard.string(forKey: "authToken")
     }
 }

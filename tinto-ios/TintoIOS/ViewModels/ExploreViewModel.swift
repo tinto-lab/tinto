@@ -4,6 +4,12 @@ import Observation
 @Observable
 @MainActor
 class ExploreViewModel {
+    private let apiClient: APIClientProtocol
+
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self.apiClient = apiClient
+    }
+
     var cafes: [Cafe] = []
     var isLoadingCafes = false
     var cafesError: String?
@@ -25,7 +31,7 @@ class ExploreViewModel {
         defer { isLoadingCafes = false }
         guard let url = URL(string: "\(Config.baseURL)/vendors") else { return }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             cafes = try JSONDecoder().decode([Cafe].self, from: data)
         } catch {
             cafesError = error.localizedDescription
@@ -44,7 +50,7 @@ class ExploreViewModel {
         components?.queryItems = [URLQueryItem(name: "name", value: searchText)]
         guard let url = components?.url else { return }
         do {
-            let data = try await APIClient.shared.get(url)
+            let data = try await apiClient.get(url)
             cafes = try JSONDecoder().decode([Cafe].self, from: data)
         } catch {
             cafesError = error.localizedDescription

@@ -24,13 +24,16 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
     var nameIsValid: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private let locationManager = CLLocationManager()
+    private let apiClient: APIClientProtocol
 
-    override init() {
+    init(apiClient: APIClientProtocol = APIClient.shared) {
+        self.apiClient = apiClient
         super.init()
         locationManager.delegate = self
     }
 
-    init(existingVendor: Vendor) {
+    init(existingVendor: Vendor, apiClient: APIClientProtocol = APIClient.shared) {
+        self.apiClient = apiClient
         super.init()
         locationManager.delegate = self
         name = existingVendor.name
@@ -107,7 +110,7 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         error = nil
         defer { isSaving = false }
         do {
-            let data = try await APIClient.shared.patch(url, json: json)
+            let data = try await apiClient.patch(url, json: json)
             return try JSONDecoder().decode(Vendor.self, from: data)
         } catch {
             self.error = error.localizedDescription
@@ -142,7 +145,7 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         error = nil
         defer { isSaving = false }
         do {
-            let data = try await APIClient.shared.post(url, json: json)
+            let data = try await apiClient.post(url, json: json)
             return try JSONDecoder().decode(Vendor.self, from: data)
         } catch {
             self.error = error.localizedDescription

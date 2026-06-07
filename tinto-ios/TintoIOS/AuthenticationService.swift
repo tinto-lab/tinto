@@ -1,7 +1,12 @@
 import Foundation
 import GoogleSignIn
 
-class AuthenticationService {
+protocol AuthenticationServiceProtocol {
+    func signInWithGoogle() async throws -> AuthenticationService.SignInResult
+    func signOut()
+}
+
+class AuthenticationService: AuthenticationServiceProtocol {
 
     // MARK: - Google Sign In
 

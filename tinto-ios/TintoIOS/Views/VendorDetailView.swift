@@ -5,8 +5,8 @@ struct VendorDetailView: View {
     @State private var showCreateSheet = false
     @State private var goalCountInput = 5
 
-    init(vendor: Vendor) {
-        self._viewModel = State(initialValue: VendorDetailViewModel(vendor: vendor))
+    init(vendor: Vendor, apiClient: APIClientProtocol = APIClient.shared) {
+        self._viewModel = State(initialValue: VendorDetailViewModel(vendor: vendor, apiClient: apiClient))
     }
 
     var body: some View {
@@ -310,5 +310,19 @@ private struct VendorProgramSheet: View {
                 }
             }
         }
+    }
+}
+
+#Preview {
+    let mockAPI = MockAPIClient(getStub: { url in
+        if url.absoluteString.contains("/all") {
+            return try JSONEncoder.api.encode(PreviewMocks.samplePrograms)
+        } else if url.absoluteString.contains("/stats") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleStats)
+        }
+        return Data()
+    })
+    NavigationStack {
+        VendorDetailView(vendor: PreviewMocks.sampleVendor, apiClient: mockAPI)
     }
 }
