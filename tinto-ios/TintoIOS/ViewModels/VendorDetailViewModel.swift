@@ -21,6 +21,16 @@ class VendorDetailViewModel {
         self.apiClient = apiClient
     }
 
+    func reloadVendor() async {
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendor.id)") else { return }
+        do {
+            let data = try await apiClient.get(url)
+            vendor = try JSONDecoder.api.decode(Vendor.self, from: data)
+        } catch {
+            // non-fatal — stale vendor info is acceptable
+        }
+    }
+
     func load() async {
         isLoading = true
         error = nil

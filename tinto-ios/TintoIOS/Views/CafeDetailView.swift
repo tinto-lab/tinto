@@ -2,38 +2,64 @@ import SwiftUI
 import MapKit
 
 struct CafeDetailView: View {
-    let cafe: Cafe
+    @State private var cafe: Cafe
     var showCelebration: Bool = false
     let loyaltyVM: LoyaltyCardViewModel
     let reviewVM: ReviewViewModel
-    var editAction: (() -> Void)? = nil
+    let isOwner: Bool
+    var onVendorSaved: ((Vendor) -> Void)? = nil
 
     @State private var celebrationActive = false
     @State private var confettiID = UUID()
     @State private var photoVM: VendorPhotoViewModel
     @Environment(AuthTokenStore.self) private var authTokenStore
 
-    init(cafe: Cafe, showCelebration: Bool = false, loyaltyVM: LoyaltyCardViewModel, reviewVM: ReviewViewModel, editAction: (() -> Void)? = nil, apiClient: APIClientProtocol = APIClient.shared) {
-        self.cafe = cafe
+    // Edit mode state
+    @State private var isEditing = false
+    @State private var editAddress: String
+    @State private var editEmail: String
+    @State private var editPhone: String
+    @State private var editInstagram: String
+    @State private var isSaving = false
+    @State private var saveError: String?
+    @State private var showToast = false
+
+    private let apiClient: APIClientProtocol
+
+    private var hasChanges: Bool {
+        editAddress != (cafe.address) ||
+        editEmail != (cafe.email ?? "") ||
+        editPhone != (cafe.phoneNumber ?? "") ||
+        editInstagram != (cafe.instagramURL ?? "")
+    }
+
+    init(cafe: Cafe, showCelebration: Bool = false, loyaltyVM: LoyaltyCardViewModel, reviewVM: ReviewViewModel, isOwner: Bool = false, onVendorSaved: ((Vendor) -> Void)? = nil, apiClient: APIClientProtocol = APIClient.shared) {
+        self._cafe = State(initialValue: cafe)
         self.showCelebration = showCelebration
         self.loyaltyVM = loyaltyVM
         self.reviewVM = reviewVM
-        self.editAction = editAction
+        self.isOwner = isOwner
+        self.onVendorSaved = onVendorSaved
+        self.apiClient = apiClient
         self._photoVM = State(initialValue: VendorPhotoViewModel(vendorId: cafe.id, apiClient: apiClient))
+        self._editAddress = State(initialValue: cafe.address)
+        self._editEmail = State(initialValue: cafe.email ?? "")
+        self._editPhone = State(initialValue: cafe.phoneNumber ?? "")
+        self._editInstagram = State(initialValue: cafe.instagramURL ?? "")
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Photo section — hero carousel (customer) or edit slots (vendor)
-                if editAction != nil {
+                // Photo section
+                if isOwner && isEditing {
                     PhotoEditSlotsView(vm: photoVM)
                         .padding(.top, 8)
                 } else {
                     PhotoCarouselView(photos: photoVM.photos)
                 }
 
-                // Header with cafe name
+                // Cafe name
                 Text(cafe.name)
                     .font(.largeTitle)
                     .bold()
@@ -41,8 +67,8 @@ struct CafeDetailView: View {
                     .padding(.horizontal)
                     .padding(.top)
 
-                // Action buttons — hidden in owner preview mode
-                if editAction == nil {
+                // Action buttons — hidden for owner
+                if !isOwner {
                     HStack(spacing: 10) {
                         NavigationLink(value: ExploreDestination.writeReview(cafe)) {
                             Label("Write a Review", systemImage: "square.and.pencil")
@@ -81,7 +107,7 @@ struct CafeDetailView: View {
 
                 // Review summary row
                 Group {
-                    if editAction != nil {
+                    if isOwner {
                         reviewSummaryContent
                     } else {
                         NavigationLink(value: ExploreDestination.reviews(cafe)) {
@@ -100,35 +126,47 @@ struct CafeDetailView: View {
                         .padding(.horizontal)
 
                     VStack(spacing: 12) {
-                        InfoRow(icon: "location.fill", title: "Address", value: cafe.address)
-
-                        Divider().padding(.leading, 44)
-
-                        InfoRow(icon: "flag.fill", title: "Country", value: cafe.country)
-
-                        if let phoneNumber = cafe.phoneNumber {
+                        if isEditing {
+                            editableInfoRow(icon: "location.fill", title: "Address", text: $editAddress, placeholder: "Street address")
                             Divider().padding(.leading, 44)
-                            InfoRow(icon: "phone.fill", title: "Phone", value: phoneNumber) {
-                                if let url = URL(string: "tel://\(phoneNumber)") {
-                                    UIApplication.shared.open(url)
+                            InfoRow(icon: "flag.fill", title: "Country", value: cafe.country)
+                            Divider().padding(.leading, 44)
+                            editableInfoRow(icon: "phone.fill", title: "Phone", text: $editPhone, placeholder: "Phone number")
+                            Divider().padding(.leading, 44)
+                            editableInfoRow(icon: "envelope.fill", title: "Email", text: $editEmail, placeholder: "Email address")
+                            Divider().padding(.leading, 44)
+                            editableInfoRow(icon: "camera.fill", title: "Instagram", text: $editInstagram, placeholder: "Instagram URL")
+                        } else {
+                            InfoRow(icon: "location.fill", title: "Address", value: cafe.address)
+
+                            Divider().padding(.leading, 44)
+
+                            InfoRow(icon: "flag.fill", title: "Country", value: cafe.country)
+
+                            if let phoneNumber = cafe.phoneNumber {
+                                Divider().padding(.leading, 44)
+                                InfoRow(icon: "phone.fill", title: "Phone", value: phoneNumber) {
+                                    if let url = URL(string: "tel://\(phoneNumber)") {
+                                        UIApplication.shared.open(url)
+                                    }
                                 }
                             }
-                        }
 
-                        if let email = cafe.email {
-                            Divider().padding(.leading, 44)
-                            InfoRow(icon: "envelope.fill", title: "Email", value: email) {
-                                if let url = URL(string: "mailto:\(email)") {
-                                    UIApplication.shared.open(url)
+                            if let email = cafe.email {
+                                Divider().padding(.leading, 44)
+                                InfoRow(icon: "envelope.fill", title: "Email", value: email) {
+                                    if let url = URL(string: "mailto:\(email)") {
+                                        UIApplication.shared.open(url)
+                                    }
                                 }
                             }
-                        }
 
-                        if let instagramURL = cafe.instagramURL {
-                            Divider().padding(.leading, 44)
-                            InfoRow(icon: "camera.fill", title: "Instagram", value: instagramURL) {
-                                if let url = URL(string: instagramURL) {
-                                    UIApplication.shared.open(url)
+                            if let instagramURL = cafe.instagramURL {
+                                Divider().padding(.leading, 44)
+                                InfoRow(icon: "camera.fill", title: "Instagram", value: instagramURL) {
+                                    if let url = URL(string: instagramURL) {
+                                        UIApplication.shared.open(url)
+                                    }
                                 }
                             }
                         }
@@ -171,6 +209,20 @@ struct CafeDetailView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .bottom) {
+            if showToast {
+                Text("Saved")
+                    .font(.subheadline).fontWeight(.medium)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(Color.claudeInk.opacity(0.85))
+                    .clipShape(Capsule())
+                    .padding(.bottom, 32)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: showToast)
         .onAppear {
             if showCelebration {
                 confettiID = UUID()
@@ -182,12 +234,32 @@ struct CafeDetailView: View {
         }
         .navigationTitle("Cafe Details")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(isEditing)
         .background(Color.claudeBackground.ignoresSafeArea())
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                if isEditing {
+                    Button("Cancel") {
+                        resetEditFields()
+                        isEditing = false
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
-                if let editAction {
-                    Button(action: editAction) {
+                if isOwner && !isEditing {
+                    Button {
+                        isEditing = true
+                    } label: {
                         Image(systemName: "pencil")
+                    }
+                } else if isEditing {
+                    if isSaving {
+                        ProgressView()
+                    } else if hasChanges {
+                        Button("Save") {
+                            Task { await saveChanges() }
+                        }
+                        .fontWeight(.semibold)
                     }
                 } else {
                     Button {
@@ -197,6 +269,74 @@ struct CafeDetailView: View {
                     }
                 }
             }
+        }
+        .alert("Error", isPresented: Binding(
+            get: { saveError != nil },
+            set: { if !$0 { saveError = nil } }
+        )) {
+            Button("OK") { saveError = nil }
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    private func editableInfoRow(icon: String, title: String, text: Binding<String>, placeholder: String) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(Color.claudeSubtle)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField(placeholder, text: text)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+            }
+            Spacer()
+        }
+    }
+
+    private func resetEditFields() {
+        editAddress = cafe.address
+        editEmail = cafe.email ?? ""
+        editPhone = cafe.phoneNumber ?? ""
+        editInstagram = cafe.instagramURL ?? ""
+    }
+
+    private func saveChanges() async {
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafe.id)") else { return }
+        struct Body: Encodable {
+            let address: String?
+            let email: String?
+            let phoneNumber: String?
+            let instagramUrl: String?
+        }
+        let body = Body(
+            address: editAddress.isEmpty ? nil : editAddress,
+            email: editEmail.isEmpty ? nil : editEmail,
+            phoneNumber: editPhone.isEmpty ? nil : editPhone,
+            instagramUrl: editInstagram.isEmpty ? nil : editInstagram
+        )
+        guard let json = try? JSONEncoder.api.encode(body) else { return }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            let data = try await apiClient.patch(url, json: json)
+            let updatedVendor = try JSONDecoder.api.decode(Vendor.self, from: data)
+            cafe = updatedVendor.toCafe()
+            isEditing = false
+            showToast = true
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                showToast = false
+            }
+            onVendorSaved?(updatedVendor)
+        } catch {
+            saveError = error.localizedDescription
         }
     }
 
@@ -320,6 +460,30 @@ struct InfoRow: View {
             cafe: PreviewMocks.sampleCafe,
             loyaltyVM: loyaltyVM,
             reviewVM: reviewVM,
+            apiClient: mockAPI
+        )
+    }
+    .environment(AuthTokenStore.shared)
+}
+
+#Preview("Owner - Edit Mode") {
+    let mockAPI = MockAPIClient(
+        getStub: { url in
+            if url.absoluteString.contains("/photos") {
+                return try JSONEncoder.api.encode(PreviewMocks.samplePhotos)
+            }
+            return Data()
+        },
+        patchStub: { url, _ in
+            try JSONEncoder.api.encode(PreviewMocks.sampleVendor)
+        }
+    )
+    NavigationStack {
+        CafeDetailView(
+            cafe: PreviewMocks.sampleCafe,
+            loyaltyVM: LoyaltyCardViewModel(apiClient: mockAPI),
+            reviewVM: ReviewViewModel(apiClient: mockAPI),
+            isOwner: true,
             apiClient: mockAPI
         )
     }

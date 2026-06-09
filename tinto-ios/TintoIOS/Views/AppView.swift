@@ -25,11 +25,11 @@ struct AppView: View {
             }
 
             if authViewModel.activeRole == .customer {
-                Tab("Scan", systemImage: "camera.viewfinder", value: AppTab.scan) {
+                Tab("Check-in", systemImage: "checkmark.seal", value: AppTab.scan) {
                     ScanView()
                 }
             } else if authViewModel.activeRole == .business {
-                Tab("QR Code", systemImage: "qrcode", value: AppTab.qrCode) {
+                Tab("Check-in", systemImage: "checkmark.seal", value: AppTab.qrCode) {
                     QRCodeView()
                 }
             }

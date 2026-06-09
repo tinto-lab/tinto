@@ -61,7 +61,7 @@ struct QRCodeView: View {
                             Label("Refresh", systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(.bordered)
-                        .disabled(refreshDisabled)
+                        .tint(Color.claudeInk)
                     } else if let error = viewModel.error {
                         VStack(spacing: 12) {
                             Text(error)
@@ -82,7 +82,7 @@ struct QRCodeView: View {
                 }
                 .padding(.vertical)
             }
-            .navigationTitle("Your QR Code")
+            .navigationTitle("Check-In Code")
             .task {
                 await viewModel.loadVendors()
             }

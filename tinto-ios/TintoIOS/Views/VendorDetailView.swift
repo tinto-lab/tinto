@@ -18,7 +18,7 @@ struct VendorDetailView: View {
                             .font(.subheadline).fontWeight(.semibold)
                             .foregroundStyle(Color.claudeSubtle)
                         Spacer()
-                        NavigationLink(value: VendorManagementDestination.cafePreview(viewModel.vendor)) {
+                        NavigationLink(value: VendorManagementDestination.cafeDetailOwner(viewModel.vendor)) {
                             Image(systemName: "pencil")
                                 .foregroundStyle(Color.claudeInk)
                         }
@@ -41,6 +41,7 @@ struct VendorDetailView: View {
         .navigationTitle(viewModel.vendor.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
+        .onAppear { Task { await viewModel.reloadVendor() } }
         .sheet(isPresented: $showCreateSheet) {
             VendorProgramSheet(goalCount: $goalCountInput) {
                 Task {
@@ -155,7 +156,7 @@ private struct VendorInfoCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white)
+        .background(Color.claudeBackground)
         .cornerRadius(12)
         .shadow(color: Color.claudeInk.opacity(0.06), radius: 4, y: 2)
     }
@@ -225,7 +226,7 @@ private struct ProgramRow: View {
             }
         }
         .padding(16)
-        .background(Color.white)
+        .background(Color.claudeBackground)
         .cornerRadius(12)
         .shadow(color: Color.claudeInk.opacity(0.06), radius: 4, y: 2)
         .fullScreenCover(isPresented: $showConfirmation) {
@@ -325,4 +326,18 @@ private struct VendorProgramSheet: View {
     NavigationStack {
         VendorDetailView(vendor: PreviewMocks.sampleVendor, apiClient: mockAPI)
     }
+}
+
+#Preview ("Dark") {
+    let mockAPI = MockAPIClient(getStub: { url in
+        if url.absoluteString.contains("/all") {
+            return try JSONEncoder.api.encode(PreviewMocks.samplePrograms)
+        } else if url.absoluteString.contains("/stats") {
+            return try JSONEncoder.api.encode(PreviewMocks.sampleStats)
+        }
+        return Data()
+    })
+    NavigationStack {
+        VendorDetailView(vendor: PreviewMocks.sampleVendor, apiClient: mockAPI)
+    }.preferredColorScheme(.dark)
 }
