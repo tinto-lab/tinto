@@ -310,23 +310,31 @@ struct CafeDetailView: View {
     private func saveChanges() async {
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafe.id)") else { return }
         struct Body: Encodable {
+            let name: String
             let address: String?
+            let country: String?
             let email: String?
             let phoneNumber: String?
             let instagramUrl: String?
+            let latitude: Double?
+            let longitude: Double?
         }
         let body = Body(
+            name: cafe.name,
             address: editAddress.isEmpty ? nil : editAddress,
+            country: cafe.country.isEmpty ? nil : cafe.country,
             email: editEmail.isEmpty ? nil : editEmail,
             phoneNumber: editPhone.isEmpty ? nil : editPhone,
-            instagramUrl: editInstagram.isEmpty ? nil : editInstagram
+            instagramUrl: editInstagram.isEmpty ? nil : editInstagram,
+            latitude: cafe.location?.latitude,
+            longitude: cafe.location?.longitude
         )
-        guard let json = try? JSONEncoder.api.encode(body) else { return }
+        guard let json = try? JSONEncoder().encode(body) else { return }
         isSaving = true
         defer { isSaving = false }
         do {
             let data = try await apiClient.patch(url, json: json)
-            let updatedVendor = try JSONDecoder.api.decode(Vendor.self, from: data)
+            let updatedVendor = try JSONDecoder().decode(Vendor.self, from: data)
             cafe = updatedVendor.toCafe()
             isEditing = false
             showToast = true
