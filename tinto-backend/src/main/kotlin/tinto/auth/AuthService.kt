@@ -44,7 +44,7 @@ class AuthService {
         val token = Jwt.issuer(issuer)
             .subject(result.user.id.toString())
             .claim("email", result.user.email)
-            .expiresIn(Duration.ofDays(30))
+            .expiresIn(Duration.ofMinutes(10))
             .sign()
 
         return AuthResponse(
