@@ -21,7 +21,8 @@ gcloud services enable \
   sqladmin.googleapis.com \
   storage.googleapis.com \
   artifactregistry.googleapis.com \
-  cloudbuild.googleapis.com
+  cloudbuild.googleapis.com \
+  secretmanager.googleapis.com
 
 echo "=== Setting up Google Cloud Storage Bucket ==="
 if gsutil ls -b gs://$BUCKET_NAME >/dev/null 2>&1; then
@@ -104,6 +105,29 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
   --member="serviceAccount:$SA_EMAIL" \
   --role="roles/cloudsql.client"
 
+echo "Binding Secret Manager Secret Accessor permissions to Service Account..."
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/secretmanager.secretAccessor"
+
+echo "=== Setting up Secrets in Secret Manager ==="
+setup_secret() {
+  local secret_name="$1"
+  local file_path="$2"
+  
+  if gcloud secrets describe "$secret_name" >/dev/null 2>&1; then
+    echo "Secret $secret_name already exists."
+  else
+    echo "Creating Secret: $secret_name..."
+    gcloud secrets create "$secret_name" --replication-policy="automatic"
+    echo "Adding version from $file_path..."
+    gcloud secrets versions add "$secret_name" --data-file="$file_path"
+  fi
+}
+
+setup_secret "tinto-jwt-private-key" "src/main/resources/privateKey.pem"
+setup_secret "tinto-jwt-public-key" "src/main/resources/publicKey.pem"
+
 echo "=== Building container image via Cloud Build ==="
 IMAGE_URL="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
 cp Dockerfile.jvm Dockerfile
@@ -127,7 +151,8 @@ gcloud run deploy $SERVICE_NAME \
   --region=$REGION \
   --service-account=$SA_EMAIL \
   --add-cloudsql-instances=$CONNECTION_NAME \
-  --set-env-vars="DB_USERNAME=$DB_USER,DB_PASSWORD=$DB_PASS,DB_REACTIVE_URL=postgresql:///tinto?host=/cloudsql/${CONNECTION_NAME},DB_JDBC_URL=jdbc:postgresql:///tinto?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=${CONNECTION_NAME},GCP_PROJECT_ID=${PROJECT_ID},GCS_BUCKET=${BUCKET_NAME},GCS_PUBLIC_URL_PREFIX=https://storage.googleapis.com/${BUCKET_NAME}" \
+  --set-secrets="/secrets/publicKey.pem=tinto-jwt-public-key:latest,/secrets/privateKey.pem=tinto-jwt-private-key:latest" \
+  --set-env-vars="DB_USERNAME=$DB_USER,DB_PASSWORD=$DB_PASS,DB_REACTIVE_URL=postgresql:///tinto?host=/cloudsql/${CONNECTION_NAME},DB_JDBC_URL=jdbc:postgresql:///tinto?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=${CONNECTION_NAME},GCP_PROJECT_ID=${PROJECT_ID},GCS_BUCKET=${BUCKET_NAME},GCS_PUBLIC_URL_PREFIX=https://storage.googleapis.com/${BUCKET_NAME},JWT_PUBLIC_KEY_LOCATION=file:/secrets/publicKey.pem,JWT_PRIVATE_KEY_LOCATION=file:/secrets/privateKey.pem" \
   --memory=512Mi \
   --allow-unauthenticated
 
