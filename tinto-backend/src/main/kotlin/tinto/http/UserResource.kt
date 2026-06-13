@@ -1,7 +1,6 @@
 package tinto.http
 
 import io.quarkus.security.Authenticated
-import jakarta.inject.Inject
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.DELETE
@@ -14,7 +13,7 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.SecurityContext
-import tinto.db.UserRepository
+import tinto.repository.UserRepository
 import tinto.model.Role
 import java.util.UUID
 
@@ -23,10 +22,9 @@ data class UserResponse(val id: UUID, val name: String?, val email: String, val 
 
 @Path("/users")
 @Authenticated
-class UserResource {
-
-    @Inject
-    lateinit var userRepository: UserRepository
+class UserResource(
+    private val userRepository: UserRepository
+) {
 
     @POST
     @Path("/{userId}/roles")

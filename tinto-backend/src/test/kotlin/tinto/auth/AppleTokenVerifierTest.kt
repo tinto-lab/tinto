@@ -17,8 +17,7 @@ class AppleTokenVerifierTest {
         val rsaJsonWebKey = RsaJwkGenerator.generateJwk(2048)
         rsaJsonWebKey.keyId = "test-kid"
 
-        val verifier = AppleTokenVerifier()
-        verifier.clientId = "ww.TintoIOS"
+        val verifier = AppleTokenVerifier("ww.TintoIOS")
         verifier.resolver = VerificationKeyResolver { _, _ ->
             rsaJsonWebKey.publicKey
         }
@@ -50,8 +49,7 @@ class AppleTokenVerifierTest {
         val rsaJsonWebKey = RsaJwkGenerator.generateJwk(2048)
         rsaJsonWebKey.keyId = "test-kid"
 
-        val verifier = AppleTokenVerifier()
-        verifier.clientId = "ww.TintoIOS"
+        val verifier = AppleTokenVerifier("ww.TintoIOS")
         verifier.resolver = VerificationKeyResolver { _, _ ->
             rsaJsonWebKey.publicKey
         }
@@ -82,8 +80,7 @@ class AppleTokenVerifierTest {
         val rsaJsonWebKey = RsaJwkGenerator.generateJwk(2048)
         rsaJsonWebKey.keyId = "test-kid"
 
-        val verifier = AppleTokenVerifier()
-        verifier.clientId = "ww.TintoIOS"
+        val verifier = AppleTokenVerifier("ww.TintoIOS")
         verifier.resolver = VerificationKeyResolver { _, _ ->
             rsaJsonWebKey.publicKey
         }
@@ -114,8 +111,7 @@ class AppleTokenVerifierTest {
         val rsaJsonWebKey = RsaJwkGenerator.generateJwk(2048)
         rsaJsonWebKey.keyId = "test-kid"
 
-        val verifier = AppleTokenVerifier()
-        verifier.clientId = "ww.TintoIOS"
+        val verifier = AppleTokenVerifier("ww.TintoIOS")
         verifier.resolver = VerificationKeyResolver { _, _ ->
             rsaJsonWebKey.publicKey
         }

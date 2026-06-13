@@ -22,10 +22,9 @@ interface TokenVerifier {
 }
 
 @ApplicationScoped
-class GoogleTokenVerifier {
-
-    @ConfigProperty(name = "tinto.auth.google.client-id")
-    lateinit var clientId: String
+class GoogleTokenVerifier(
+    @param:ConfigProperty(name = "tinto.auth.google.client-id") private val clientId: String
+) {
 
     private lateinit var verifier: GoogleAuthTokenVerifier
 
@@ -53,10 +52,9 @@ class GoogleTokenVerifier {
 }
 
 @ApplicationScoped
-class AppleTokenVerifier {
-
-    @ConfigProperty(name = "tinto.auth.apple.client-id")
-    lateinit var clientId: String
+class AppleTokenVerifier(
+    @param:ConfigProperty(name = "tinto.auth.apple.client-id") private val clientId: String
+) {
 
     var resolver: VerificationKeyResolver? = null
 
@@ -95,13 +93,10 @@ class AppleTokenVerifier {
 }
 
 @ApplicationScoped
-class TokenVerifierDispatcher : TokenVerifier {
-
-    @Inject
-    lateinit var googleVerifier: GoogleTokenVerifier
-
-    @Inject
-    lateinit var appleVerifier: AppleTokenVerifier
+class TokenVerifierDispatcher(
+    private val googleVerifier: GoogleTokenVerifier,
+    private val appleVerifier: AppleTokenVerifier
+) : TokenVerifier {
 
     override fun verify(provider: String, token: String): ProviderClaims = when (provider.uppercase()) {
         "GOOGLE" -> googleVerifier.verify(token)

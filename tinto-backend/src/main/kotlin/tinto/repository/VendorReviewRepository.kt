@@ -1,21 +1,20 @@
-package tinto.db
+package tinto.repository
 
 import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
+import io.vertx.mutiny.sqlclient.Row
 import io.vertx.mutiny.sqlclient.Tuple
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.inject.Inject
 import tinto.model.ReviewSummary
 import tinto.model.VendorReview
 import java.util.UUID
 
 @ApplicationScoped
-class VendorReviewRepository {
+class VendorReviewRepository(
+    private val client: Pool
+) {
 
-    @Inject
-    lateinit var client: Pool
-
-    private fun rowToReview(row: io.vertx.mutiny.sqlclient.Row) = VendorReview(
+    private fun rowToReview(row: Row) = VendorReview(
         id = row.getUUID("id"),
         vendorId = row.getUUID("vendor_id"),
         customerId = row.getUUID("customer_id"),

@@ -15,9 +15,9 @@ import org.hamcrest.CoreMatchers.equalTo
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
-import tinto.db.LoyaltyCardRepository
-import tinto.db.LoyaltyProgramRepository
-import tinto.db.VendorRepository
+import tinto.repository.LoyaltyCardRepository
+import tinto.repository.LoyaltyProgramRepository
+import tinto.repository.VendorRepository
 import tinto.model.LoyaltyProgram
 import tinto.model.Vendor
 import java.time.Duration

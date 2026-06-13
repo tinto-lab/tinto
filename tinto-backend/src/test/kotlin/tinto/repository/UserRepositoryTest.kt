@@ -1,4 +1,4 @@
-package tinto.db
+package tinto.repository
 
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest

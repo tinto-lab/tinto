@@ -1,7 +1,6 @@
 package tinto.http
 
 import io.quarkus.security.Authenticated
-import jakarta.inject.Inject
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.ForbiddenException
@@ -16,9 +15,9 @@ import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.SecurityContext
-import tinto.db.LoyaltyCardRepository
-import tinto.db.LoyaltyProgramRepository
-import tinto.db.VendorRepository
+import tinto.repository.LoyaltyCardRepository
+import tinto.repository.LoyaltyProgramRepository
+import tinto.repository.VendorRepository
 import tinto.model.LoyaltyCard
 import tinto.model.LoyaltyCardStatus
 import tinto.model.LoyaltyProgram
@@ -26,16 +25,11 @@ import tinto.model.ProgramStats
 import java.util.UUID
 
 @Path("/loyalty")
-class LoyaltyResource {
-
-    @Inject
-    lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
-
-    @Inject
-    lateinit var loyaltyCardRepository: LoyaltyCardRepository
-
-    @Inject
-    lateinit var vendorRepository: VendorRepository
+class LoyaltyResource(
+    private val loyaltyProgramRepository: LoyaltyProgramRepository,
+    private val loyaltyCardRepository: LoyaltyCardRepository,
+    private val vendorRepository: VendorRepository
+) {
 
     @POST
     @Authenticated

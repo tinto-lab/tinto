@@ -14,10 +14,9 @@ import java.util.UUID
 
 @Path("/check-in")
 @Authenticated
-class CheckInResource {
-
-    @Inject
-    lateinit var checkInService: CheckInService
+class CheckInResource(
+    private val checkInService: CheckInService
+) {
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)

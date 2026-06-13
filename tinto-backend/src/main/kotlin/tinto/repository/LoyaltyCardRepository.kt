@@ -1,10 +1,11 @@
-package tinto.db
+package tinto.repository
 
 import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
+import io.vertx.mutiny.sqlclient.Row
+import io.vertx.mutiny.sqlclient.SqlClient
 import io.vertx.mutiny.sqlclient.Tuple
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.inject.Inject
 import tinto.model.LoyaltyCard
 import tinto.model.LoyaltyCardStatus
 import tinto.model.LoyaltyProgram
@@ -12,12 +13,11 @@ import tinto.model.ProgramStats
 import java.util.UUID
 
 @ApplicationScoped
-class LoyaltyCardRepository {
+class LoyaltyCardRepository(
+    private val client: Pool
+) {
 
-    @Inject
-    lateinit var client: Pool
-
-    private fun rowToCard(row: io.vertx.mutiny.sqlclient.Row) = LoyaltyCard(
+    private fun rowToCard(row: Row) = LoyaltyCard(
         id = row.getUUID("id"),
         customerId = row.getUUID("customer_id"),
         vendorId = row.getUUID("vendor_id"),
@@ -35,15 +35,15 @@ class LoyaltyCardRepository {
         JOIN loyalty_programs lp ON lp.id = lc.program_id
     """.trimIndent()
 
-    suspend fun findActive(customerId: UUID, vendorId: UUID): LoyaltyCard? {
-        val rows = client.preparedQuery(
+    suspend fun findActive(customerId: UUID, vendorId: UUID, txClient: SqlClient? = null): LoyaltyCard? {
+        val rows = (txClient ?: client).preparedQuery(
             "$selectWithGoal WHERE lc.customer_id = $1 AND lc.vendor_id = $2 AND lc.status = 'active'"
         ).execute(Tuple.of(customerId, vendorId)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToCard(it) }
     }
 
-    suspend fun create(customerId: UUID, vendorId: UUID, program: LoyaltyProgram): LoyaltyCard {
-        val rows = client.preparedQuery(
+    suspend fun create(customerId: UUID, vendorId: UUID, program: LoyaltyProgram, txClient: SqlClient? = null): LoyaltyCard {
+        val rows = (txClient ?: client).preparedQuery(
             """
             INSERT INTO loyalty_cards (customer_id, vendor_id, program_id)
             VALUES ($1, $2, $3)
@@ -51,27 +51,28 @@ class LoyaltyCardRepository {
             """.trimIndent()
         ).execute(Tuple.of(customerId, vendorId, program.id)).awaitSuspending()
         val id = rows.first().getUUID("id")
-        return findById(id)!!
+        return findById(id, txClient)!!
     }
 
-    suspend fun incrementAndGet(cardId: UUID): LoyaltyCard {
-        client.preparedQuery(
+    suspend fun incrementAndGet(cardId: UUID, txClient: SqlClient? = null): LoyaltyCard {
+        (txClient ?: client).preparedQuery(
             "UPDATE loyalty_cards SET stamp_count = stamp_count + 1 WHERE id = $1"
         ).execute(Tuple.of(cardId)).awaitSuspending()
-        return findById(cardId)!!
+        return findById(cardId, txClient)!!
     }
 
-    suspend fun updateStatus(cardId: UUID, status: String): LoyaltyCard {
-        client.preparedQuery(
+    suspend fun updateStatus(cardId: UUID, status: String, txClient: SqlClient? = null): LoyaltyCard {
+        (txClient ?: client).preparedQuery(
             "UPDATE loyalty_cards SET status = $1 WHERE id = $2"
         ).execute(Tuple.of(status, cardId)).awaitSuspending()
-        return findById(cardId)!!
+        return findById(cardId, txClient)!!
     }
 
     suspend fun findByCustomerAndVendor(
         customerId: UUID,
         vendorId: UUID,
         statuses: Set<LoyaltyCardStatus>? = null,
+        txClient: SqlClient? = null,
     ): List<LoyaltyCard> {
         val statusFilter = if (statuses != null) " AND lc.status = ANY(\$3)" else ""
         val query = "$selectWithGoal WHERE lc.customer_id = \$1 AND lc.vendor_id = \$2$statusFilter ORDER BY lc.created_at DESC"
@@ -79,12 +80,13 @@ class LoyaltyCardRepository {
             Tuple.of(customerId, vendorId, statuses.map { it.name }.toTypedArray())
         else
             Tuple.of(customerId, vendorId)
-        return client.preparedQuery(query).execute(tuple).awaitSuspending().map { rowToCard(it) }
+        return (txClient ?: client).preparedQuery(query).execute(tuple).awaitSuspending().map { rowToCard(it) }
     }
 
     suspend fun findByCustomer(
         customerId: UUID,
         statuses: Set<LoyaltyCardStatus>? = null,
+        txClient: SqlClient? = null,
     ): List<LoyaltyCard> {
         val statusFilter = if (statuses != null) " AND lc.status = ANY(\$2)" else ""
         val query = "$selectWithGoal WHERE lc.customer_id = \$1$statusFilter ORDER BY lc.created_at DESC"
@@ -92,18 +94,18 @@ class LoyaltyCardRepository {
             Tuple.of(customerId, statuses.map { it.name }.toTypedArray())
         else
             Tuple.of(customerId)
-        return client.preparedQuery(query).execute(tuple).awaitSuspending().map { rowToCard(it) }
+        return (txClient ?: client).preparedQuery(query).execute(tuple).awaitSuspending().map { rowToCard(it) }
     }
 
-    suspend fun findById(cardId: UUID): LoyaltyCard? {
-        val rows = client.preparedQuery(
+    suspend fun findById(cardId: UUID, txClient: SqlClient? = null): LoyaltyCard? {
+        val rows = (txClient ?: client).preparedQuery(
             "$selectWithGoal WHERE lc.id = $1"
         ).execute(Tuple.of(cardId)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToCard(it) }
     }
 
-    suspend fun countByVendorAndProgram(vendorId: UUID, programId: UUID): ProgramStats {
-        val rows = client.preparedQuery(
+    suspend fun countByVendorAndProgram(vendorId: UUID, programId: UUID, txClient: SqlClient? = null): ProgramStats {
+        val rows = (txClient ?: client).preparedQuery(
             """
             SELECT
               COUNT(*) FILTER (WHERE status = 'active')     AS active_count,

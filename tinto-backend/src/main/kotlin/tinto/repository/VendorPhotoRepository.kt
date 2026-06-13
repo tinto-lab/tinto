@@ -1,19 +1,17 @@
-package tinto.db
+package tinto.repository
 
 import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
 import io.vertx.mutiny.sqlclient.Row
 import io.vertx.mutiny.sqlclient.Tuple
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.inject.Inject
 import tinto.model.VendorPhoto
 import java.util.UUID
 
 @ApplicationScoped
-class VendorPhotoRepository {
-
-    @Inject
-    lateinit var client: Pool
+class VendorPhotoRepository(
+    private val client: Pool
+) {
 
     private fun rowToPhoto(row: Row) = VendorPhoto(
         id = row.getUUID("id"),

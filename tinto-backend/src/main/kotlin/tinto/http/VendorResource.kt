@@ -2,7 +2,6 @@ package tinto.http
 
 import io.quarkus.security.Authenticated
 import io.smallrye.jwt.build.Jwt
-import jakarta.inject.Inject
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.NotFoundException
@@ -15,16 +14,15 @@ import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.SecurityContext
-import tinto.db.VendorRepository
+import tinto.repository.VendorRepository
 import tinto.model.Vendor
 import java.time.Duration
 import java.util.UUID
 
 @Path("/vendors")
-class VendorResource {
-
-    @Inject
-    lateinit var vendorRepository: VendorRepository
+class VendorResource(
+    private val vendorRepository: VendorRepository
+) {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)

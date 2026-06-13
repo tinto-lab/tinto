@@ -9,10 +9,9 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.MediaType
 
 @Path("/auth")
-class AuthResource {
-
-    @Inject
-    lateinit var authService: AuthService
+class AuthResource(
+    private val authService: AuthService
+) {
 
     @POST
     @Path("/login")

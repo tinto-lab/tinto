@@ -4,28 +4,20 @@ import io.quarkus.runtime.LaunchMode
 import io.quarkus.runtime.StartupEvent
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.event.Observes
-import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
-import tinto.db.LoyaltyProgramRepository
-import tinto.db.UserRepository
-import tinto.db.VendorRepository
-import tinto.db.VendorReviewRepository
+import tinto.repository.LoyaltyProgramRepository
+import tinto.repository.UserRepository
+import tinto.repository.VendorRepository
+import tinto.repository.VendorReviewRepository
 import tinto.model.Role
 
 @ApplicationScoped
-class DevDataSeeder {
-
-    @Inject
-    lateinit var userRepository: UserRepository
-
-    @Inject
-    lateinit var vendorRepository: VendorRepository
-
-    @Inject
-    lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
-
-    @Inject
-    lateinit var vendorReviewRepository: VendorReviewRepository
+class DevDataSeeder(
+    private val userRepository: UserRepository,
+    private val vendorRepository: VendorRepository,
+    private val loyaltyProgramRepository: LoyaltyProgramRepository,
+    private val vendorReviewRepository: VendorReviewRepository
+) {
 
     fun onStart(@Observes event: StartupEvent) {
         if (LaunchMode.current() != LaunchMode.DEVELOPMENT) return

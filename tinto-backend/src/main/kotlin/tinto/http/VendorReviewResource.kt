@@ -1,7 +1,6 @@
 package tinto.http
 
 import io.quarkus.security.Authenticated
-import jakarta.inject.Inject
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.NotFoundException
@@ -13,21 +12,18 @@ import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.core.SecurityContext
-import tinto.db.VendorReviewRepository
-import tinto.db.VendorRepository
+import tinto.repository.VendorReviewRepository
+import tinto.repository.VendorRepository
 import tinto.model.CreateReviewRequest
 import tinto.model.ReviewSummary
 import tinto.model.VendorReview
 import java.util.UUID
 
 @Path("/vendors/{vendorId}/reviews")
-class VendorReviewResource {
-
-    @Inject
-    lateinit var vendorReviewRepository: VendorReviewRepository
-
-    @Inject
-    lateinit var vendorRepository: VendorRepository
+class VendorReviewResource(
+    private val vendorReviewRepository: VendorReviewRepository,
+    private val vendorRepository: VendorRepository
+) {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)

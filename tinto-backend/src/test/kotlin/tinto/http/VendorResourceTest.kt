@@ -15,7 +15,7 @@ import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
-import tinto.db.VendorRepository
+import tinto.repository.VendorRepository
 import java.util.UUID
 
 @QuarkusTest

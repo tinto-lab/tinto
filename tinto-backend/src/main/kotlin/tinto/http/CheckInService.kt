@@ -2,13 +2,17 @@ package tinto.http
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.smallrye.mutiny.coroutines.awaitSuspending
+import io.vertx.mutiny.sqlclient.Pool
+import io.vertx.mutiny.sqlclient.SqlConnection
+import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.inject.Inject
 import jakarta.ws.rs.core.Response
-import tinto.db.CheckInRepository
-import tinto.db.LoyaltyCardRepository
-import tinto.db.LoyaltyProgramRepository
+import tinto.repository.CheckInRepository
+import tinto.repository.LoyaltyCardRepository
+import tinto.repository.LoyaltyProgramRepository
 import java.security.KeyFactory
+import java.security.PublicKey
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.time.Instant
@@ -19,19 +23,41 @@ data class CheckInRequest(val qrToken: String)
 data class CheckInResponse(val cafeId: String, val checkedInAt: Instant)
 
 @ApplicationScoped
-class CheckInService {
+class CheckInService(
+    private val client: Pool,
+    private val checkInRepository: CheckInRepository,
+    private val loyaltyProgramRepository: LoyaltyProgramRepository,
+    private val loyaltyCardRepository: LoyaltyCardRepository,
+    private val objectMapper: ObjectMapper
+) {
 
-    @Inject
-    lateinit var checkInRepository: CheckInRepository
+    private lateinit var publicKey: PublicKey
 
-    @Inject
-    lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
+    @PostConstruct
+    fun init() {
+        val pemStripped = CheckInService::class.java.getResourceAsStream("/publicKey.pem")!!
+            .reader().readText()
+            .replace("-----BEGIN PUBLIC KEY-----", "")
+            .replace("-----END PUBLIC KEY-----", "")
+            .replace(Regex("\\s"), "")
+        publicKey = KeyFactory.getInstance("RSA")
+            .generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(pemStripped)))
+    }
 
-    @Inject
-    lateinit var loyaltyCardRepository: LoyaltyCardRepository
-
-    @Inject
-    lateinit var objectMapper: ObjectMapper
+    private suspend fun <T> Pool.inTransaction(block: suspend (SqlConnection) -> T): T {
+        val conn = this.connection.awaitSuspending()
+        val tx = conn.begin().awaitSuspending()
+        return try {
+            val result = block(conn)
+            tx.commit().awaitSuspending()
+            result
+        } catch (e: Throwable) {
+            runCatching { tx.rollback().awaitSuspending() }
+            throw e
+        } finally {
+            conn.close().awaitSuspending()
+        }
+    }
 
     suspend fun checkIn(userId: UUID, request: CheckInRequest): CheckInResponse {
         val payload = verifyQrToken(request.qrToken)
@@ -40,28 +66,30 @@ class CheckInService {
         val exp    = Instant.ofEpochSecond(payload["exp"]?.asLong() ?: throw missingClaims())
         val vendorId = UUID.fromString(cafeId)
 
-        // Reject before recording if program is deactivated and customer has no existing card.
-        val program = loyaltyProgramRepository.findLatestByVendor(vendorId)
-        if (program != null && !program.active) {
-            if (loyaltyCardRepository.findActive(userId, vendorId) == null) {
-                throw CheckInException("Loyalty program has been deactivated", Response.Status.BAD_REQUEST)
+        return client.inTransaction { conn ->
+            // Reject before recording if program is deactivated and customer has no existing card.
+            val program = loyaltyProgramRepository.findLatestByVendor(vendorId, conn)
+            if (program != null && !program.active) {
+                if (loyaltyCardRepository.findActive(userId, vendorId, conn) == null) {
+                    throw CheckInException("Loyalty program has been deactivated", Response.Status.BAD_REQUEST)
+                }
             }
-        }
 
-        checkInRepository.insert(userId, cafeId, jti, exp)
-        stampLoyaltyCard(userId, vendorId)
-        return CheckInResponse(cafeId, Instant.now())
+            checkInRepository.insert(userId, cafeId, jti, exp, conn)
+            stampLoyaltyCard(userId, vendorId, conn)
+            CheckInResponse(cafeId, Instant.now())
+        }
     }
 
-    private suspend fun stampLoyaltyCard(userId: UUID, vendorId: UUID) {
-        val program = loyaltyProgramRepository.findLatestByVendor(vendorId) ?: return
-        val existingCard = loyaltyCardRepository.findActive(userId, vendorId)
+    private suspend fun stampLoyaltyCard(userId: UUID, vendorId: UUID, conn: SqlConnection) {
+        val program = loyaltyProgramRepository.findLatestByVendor(vendorId, conn) ?: return
+        val existingCard = loyaltyCardRepository.findActive(userId, vendorId, conn)
         // Skip issuing a new card if the program was deactivated between the pre-check and here.
         if (existingCard == null && !program.active) return
-        val card = existingCard ?: loyaltyCardRepository.create(userId, vendorId, program)
-        val updated = loyaltyCardRepository.incrementAndGet(card.id)
+        val card = existingCard ?: loyaltyCardRepository.create(userId, vendorId, program, conn)
+        val updated = loyaltyCardRepository.incrementAndGet(card.id, conn)
         if (updated.stampCount >= updated.goalCount) {
-            loyaltyCardRepository.updateStatus(card.id, "redeemable")
+            loyaltyCardRepository.updateStatus(card.id, "redeemable", conn)
         }
     }
 
@@ -71,14 +99,6 @@ class CheckInService {
 
         val signedData = "${parts[0]}.${parts[1]}".toByteArray(Charsets.UTF_8)
         val signature  = Base64.getDecoder().decode(parts[2].toBase64Padded())
-
-        val pemStripped = CheckInService::class.java.getResourceAsStream("/publicKey.pem")!!
-            .reader().readText()
-            .replace("-----BEGIN PUBLIC KEY-----", "")
-            .replace("-----END PUBLIC KEY-----", "")
-            .replace(Regex("\\s"), "")
-        val publicKey = KeyFactory.getInstance("RSA")
-            .generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(pemStripped)))
 
         val valid = Signature.getInstance("SHA256withRSA").run {
             initVerify(publicKey)

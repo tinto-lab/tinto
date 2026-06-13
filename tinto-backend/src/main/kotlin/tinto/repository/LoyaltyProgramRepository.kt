@@ -1,20 +1,20 @@
-package tinto.db
+package tinto.repository
 
 import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
+import io.vertx.mutiny.sqlclient.Row
+import io.vertx.mutiny.sqlclient.SqlClient
 import io.vertx.mutiny.sqlclient.Tuple
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.inject.Inject
 import tinto.model.LoyaltyProgram
 import java.util.UUID
 
 @ApplicationScoped
-class LoyaltyProgramRepository {
+class LoyaltyProgramRepository(
+    private val client: Pool
+) {
 
-    @Inject
-    lateinit var client: Pool
-
-    private fun rowToProgram(row: io.vertx.mutiny.sqlclient.Row) = LoyaltyProgram(
+    private fun rowToProgram(row: Row) = LoyaltyProgram(
         id = row.getUUID("id"),
         vendorId = row.getUUID("vendor_id"),
         goalCount = row.getInteger("goal_count"),
@@ -22,36 +22,36 @@ class LoyaltyProgramRepository {
         createdAt = row.getOffsetDateTime("created_at"),
     )
 
-    suspend fun create(vendorId: UUID, goalCount: Int): LoyaltyProgram {
-        val rows = client.preparedQuery(
+    suspend fun create(vendorId: UUID, goalCount: Int, txClient: SqlClient? = null): LoyaltyProgram {
+        val rows = (txClient ?: client).preparedQuery(
             "INSERT INTO loyalty_programs (vendor_id, goal_count) VALUES ($1, $2) RETURNING *"
         ).execute(Tuple.of(vendorId, goalCount)).awaitSuspending()
         return rowToProgram(rows.first())
     }
 
-    suspend fun findLatestByVendor(vendorId: UUID): LoyaltyProgram? {
-        val rows = client.preparedQuery(
+    suspend fun findLatestByVendor(vendorId: UUID, txClient: SqlClient? = null): LoyaltyProgram? {
+        val rows = (txClient ?: client).preparedQuery(
             "SELECT * FROM loyalty_programs WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 1"
         ).execute(Tuple.of(vendorId)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToProgram(it) }
     }
 
-    suspend fun findById(programId: UUID): LoyaltyProgram? {
-        val rows = client.preparedQuery(
+    suspend fun findById(programId: UUID, txClient: SqlClient? = null): LoyaltyProgram? {
+        val rows = (txClient ?: client).preparedQuery(
             "SELECT * FROM loyalty_programs WHERE id = $1"
         ).execute(Tuple.of(programId)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToProgram(it) }
     }
 
-    suspend fun findAllByVendor(vendorId: UUID): List<LoyaltyProgram> {
-        val rows = client.preparedQuery(
+    suspend fun findAllByVendor(vendorId: UUID, txClient: SqlClient? = null): List<LoyaltyProgram> {
+        val rows = (txClient ?: client).preparedQuery(
             "SELECT * FROM loyalty_programs WHERE vendor_id = \$1 ORDER BY created_at DESC"
         ).execute(Tuple.of(vendorId)).awaitSuspending()
         return rows.map { rowToProgram(it) }
     }
 
-    suspend fun setActive(programId: UUID, isActive: Boolean): LoyaltyProgram? {
-        val rows = client.preparedQuery(
+    suspend fun setActive(programId: UUID, isActive: Boolean, txClient: SqlClient? = null): LoyaltyProgram? {
+        val rows = (txClient ?: client).preparedQuery(
             "UPDATE loyalty_programs SET is_active = $2 WHERE id = $1 RETURNING *"
         ).execute(Tuple.of(programId, isActive)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToProgram(it) }

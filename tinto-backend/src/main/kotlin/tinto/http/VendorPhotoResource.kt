@@ -1,7 +1,6 @@
 package tinto.http
 
 import io.quarkus.security.Authenticated
-import jakarta.inject.Inject
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.DELETE
@@ -20,24 +19,19 @@ import jakarta.ws.rs.core.SecurityContext
 import jakarta.ws.rs.core.UriInfo
 import org.jboss.resteasy.reactive.RestForm
 import org.jboss.resteasy.reactive.multipart.FileUpload
-import tinto.db.VendorPhotoRepository
-import tinto.db.VendorRepository
+import tinto.repository.VendorPhotoRepository
+import tinto.repository.VendorRepository
 import tinto.model.VendorPhoto
 import tinto.storage.PhotoStorageService
 import java.nio.file.Files
 import java.util.UUID
 
 @Path("/vendors/{vendorId}/photos")
-class VendorPhotoResource {
-
-    @Inject
-    lateinit var vendorRepository: VendorRepository
-
-    @Inject
-    lateinit var vendorPhotoRepository: VendorPhotoRepository
-
-    @Inject
-    lateinit var photoStorageService: PhotoStorageService
+class VendorPhotoResource(
+    private val vendorRepository: VendorRepository,
+    private val vendorPhotoRepository: VendorPhotoRepository,
+    private val photoStorageService: PhotoStorageService
+) {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)

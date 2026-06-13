@@ -7,6 +7,7 @@ import com.google.cloud.storage.Storage
 import com.google.cloud.storage.StorageOptions
 import io.quarkus.runtime.LaunchMode
 import jakarta.enterprise.context.ApplicationScoped
+import jakarta.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eclipse.microprofile.config.inject.ConfigProperty
@@ -16,24 +17,12 @@ import java.util.Optional
 import java.util.UUID
 
 @ApplicationScoped
-class GcsPhotoStorageService : PhotoStorageService {
-
-    // Config is injected on the Quarkus thread at bean-creation time.
-    // Storage is then built lazily from these fields (no Config lookup on IO threads).
-
-    @ConfigProperty(name = "tinto.storage.gcs.bucket", defaultValue = "tinto-photos")
-    lateinit var bucket: String
-
-    @ConfigProperty(name = "tinto.storage.gcs.public-url-prefix", defaultValue = "")
-    lateinit var publicUrlPrefix: String
-
-    // Optional — only provided in tests (by FakeGcsTestResource) and never in dev/prod
-    @ConfigProperty(name = "tinto.storage.gcs.host-override")
-    var hostOverride: Optional<String> = Optional.empty()
-
-    // Optional — only required in prod; absent in dev (container) and tests (injected by resource)
-    @ConfigProperty(name = "tinto.storage.gcs.project-id")
-    var projectId: Optional<String> = Optional.empty()
+class GcsPhotoStorageService(
+    @param:ConfigProperty(name = "tinto.storage.gcs.bucket", defaultValue = "tinto-photos") private val bucket: String,
+    @param:ConfigProperty(name = "tinto.storage.gcs.public-url-prefix", defaultValue = "") private val publicUrlPrefix: String,
+    @param:ConfigProperty(name = "tinto.storage.gcs.host-override") private val hostOverride: Optional<String>,
+    @param:ConfigProperty(name = "tinto.storage.gcs.project-id") private val projectId: Optional<String>
+) : PhotoStorageService {
 
     private val storage: Storage by lazy { buildStorage() }
 

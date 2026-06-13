@@ -49,3 +49,6 @@ application.properties.local
 
 # session compiled file
 .kotlin
+
+# Local review notes (not for commit)
+PRODUCTION_READINESS_PLAN.md
