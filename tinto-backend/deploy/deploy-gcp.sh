@@ -89,6 +89,10 @@ else
     --display-name="Tinto Backend SA"
 fi
 
+echo "Waiting for service account propagation..."
+sleep 15
+
+
 echo "Binding Storage permissions to Service Account..."
 gcloud storage buckets add-iam-policy-binding gs://$BUCKET_NAME \
   --member="serviceAccount:$SA_EMAIL" \
