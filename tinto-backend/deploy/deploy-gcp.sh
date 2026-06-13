@@ -1,0 +1,125 @@
+#!/bin/bash
+set -e
+
+# Configuration
+PROJECT_ID="tinto-499311"
+REGION="europe-west1"
+INSTANCE_NAME="tinto-db"
+DB_NAME="tinto"
+DB_USER="tinto"
+BUCKET_NAME="tinto-vendor-photos-499311"
+AR_REPO="tinto-backend"
+SERVICE_NAME="tinto-backend"
+SA_NAME="tinto-backend-sa"
+
+echo "=== Setting active GCP project to $PROJECT_ID ==="
+gcloud config set project $PROJECT_ID
+
+echo "=== Enabling GCP APIs ==="
+gcloud services enable \
+  run.googleapis.com \
+  sqladmin.googleapis.com \
+  storage.googleapis.com \
+  artifactregistry.googleapis.com \
+  cloudbuild.googleapis.com
+
+echo "=== Setting up Google Cloud Storage Bucket ==="
+if gsutil ls -b gs://$BUCKET_NAME >/dev/null 2>&1; then
+  echo "Bucket gs://$BUCKET_NAME already exists."
+else
+  echo "Creating GCS Bucket: gs://$BUCKET_NAME..."
+  gcloud storage buckets create gs://$BUCKET_NAME \
+    --location=$REGION \
+    --uniform-bucket-level-access
+  
+  echo "Configuring public read access on bucket..."
+  gcloud storage buckets add-iam-policy-binding gs://$BUCKET_NAME \
+    --member="allUsers" \
+    --role="roles/storage.objectViewer"
+fi
+
+echo "=== Setting up Artifact Registry ==="
+if gcloud artifacts repositories describe $AR_REPO --location=$REGION >/dev/null 2>&1; then
+  echo "Artifact Registry repository $AR_REPO already exists."
+else
+  echo "Creating Artifact Registry repository: $AR_REPO..."
+  gcloud artifacts repositories create $AR_REPO \
+    --repository-format=docker \
+    --location=$REGION \
+    --description="Docker repository for Tinto backend"
+fi
+
+echo "=== Setting up Google Cloud SQL (PostgreSQL) ==="
+DB_PASS=""
+if gcloud sql instances describe $INSTANCE_NAME >/dev/null 2>&1; then
+  echo "Cloud SQL instance $INSTANCE_NAME already exists."
+else
+  echo "Creating Cloud SQL instance (db-f1-micro) in $REGION..."
+  # Generate a secure password for the database
+  DB_PASS=$(openssl rand -base64 12)
+  
+  gcloud sql instances create $INSTANCE_NAME \
+    --database-version=POSTGRES_15 \
+    --tier=db-f1-micro \
+    --region=$REGION \
+    --root-password=$DB_PASS
+    
+  echo "Creating database '$DB_NAME'..."
+  gcloud sql databases create $DB_NAME --instance=$INSTANCE_NAME
+  
+  echo "Creating database user '$DB_USER'..."
+  gcloud sql users create $DB_USER --instance=$INSTANCE_NAME --password=$DB_PASS
+  
+  echo "===================================================="
+  echo "CRITICAL: Database created successfully!"
+  echo "User: $DB_USER"
+  echo "Password: $DB_PASS"
+  echo "Please save these credentials securely."
+  echo "===================================================="
+fi
+
+echo "=== Setting up IAM Service Account ==="
+SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+if gcloud iam service-accounts describe $SA_EMAIL >/dev/null 2>&1; then
+  echo "Service account $SA_EMAIL already exists."
+else
+  echo "Creating Service Account: $SA_NAME..."
+  gcloud iam service-accounts create $SA_NAME \
+    --description="Service account for Tinto Backend running on Cloud Run" \
+    --display-name="Tinto Backend SA"
+fi
+
+echo "Binding Storage permissions to Service Account..."
+gcloud storage buckets add-iam-policy-binding gs://$BUCKET_NAME \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/storage.objectAdmin"
+
+echo "Binding Cloud SQL Client permissions to Service Account..."
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/cloudsql.client"
+
+echo "=== Building container image via Cloud Build ==="
+IMAGE_URL="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
+gcloud builds submit --tag $IMAGE_URL --file=Dockerfile.jvm .
+
+echo "=== Getting Cloud SQL Connection Name ==="
+CONNECTION_NAME=$(gcloud sql instances describe $INSTANCE_NAME --format="value(connectionName)")
+
+# If database was not just created, prompt user for password
+if [ -z "$DB_PASS" ]; then
+  read -sp "Enter the database password for database user '$DB_USER': " DB_PASS
+  echo ""
+fi
+
+echo "=== Deploying to Google Cloud Run ==="
+gcloud run deploy $SERVICE_NAME \
+  --image=$IMAGE_URL \
+  --region=$REGION \
+  --service-account=$SA_EMAIL \
+  --add-cloudsql-instances=$CONNECTION_NAME \
+  --set-env-vars="DB_USERNAME=$DB_USER,DB_PASSWORD=$DB_PASS,DB_REACTIVE_URL=postgresql://${DB_USER}:${DB_PASS}@/tinto?host=/cloudsql/${CONNECTION_NAME},DB_JDBC_URL=jdbc:postgresql:///tinto?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=${CONNECTION_NAME},GCP_PROJECT_ID=${PROJECT_ID},GCS_BUCKET=${BUCKET_NAME},GCS_PUBLIC_URL_PREFIX=https://storage.googleapis.com/${BUCKET_NAME}" \
+  --memory=512Mi \
+  --allow-unauthenticated
+
+echo "=== Tinto Backend successfully deployed to GCP! ==="
