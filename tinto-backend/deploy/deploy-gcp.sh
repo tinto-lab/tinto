@@ -106,7 +106,9 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
 echo "=== Building container image via Cloud Build ==="
 IMAGE_URL="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
 cp Dockerfile.jvm Dockerfile
+mv .dockerignore .dockerignore.bak || true
 gcloud builds submit --tag $IMAGE_URL .
+mv .dockerignore.bak .dockerignore || true
 rm Dockerfile
 
 echo "=== Getting Cloud SQL Connection Name ==="
