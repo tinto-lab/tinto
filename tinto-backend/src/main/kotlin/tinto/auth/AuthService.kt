@@ -20,7 +20,8 @@ data class AuthResponse(
 class AuthService(
     private val tokenVerifier: TokenVerifier,
     private val userRepository: UserRepository,
-    @param:ConfigProperty(name = "mp.jwt.verify.issuer") private val issuer: String
+    @param:ConfigProperty(name = "mp.jwt.verify.issuer") private val issuer: String,
+    @param:ConfigProperty(name = "tinto.auth.jwt.expires-in") private val expiresIn: Duration
 ) {
 
     suspend fun login(request: LoginRequest): AuthResponse {
@@ -38,7 +39,7 @@ class AuthService(
         val token = Jwt.issuer(issuer)
             .subject(result.user.id.toString())
             .claim("email", result.user.email)
-            .expiresIn(Duration.ofMinutes(10))
+            .expiresIn(expiresIn)
             .sign()
 
         return AuthResponse(
