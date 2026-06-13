@@ -61,6 +61,7 @@ else
   gcloud sql instances create $INSTANCE_NAME \
     --database-version=POSTGRES_18 \
     --tier=db-f1-micro \
+    --edition=ENTERPRISE \
     --region=$REGION \
     --root-password=$DB_PASS
     
