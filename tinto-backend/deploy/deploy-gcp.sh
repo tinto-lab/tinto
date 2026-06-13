@@ -139,10 +139,15 @@ rm Dockerfile
 echo "=== Getting Cloud SQL Connection Name ==="
 CONNECTION_NAME=$(gcloud sql instances describe $INSTANCE_NAME --format="value(connectionName)")
 
-# If database was not just created, prompt user for password
+# If database was not just created, check environment variable
 if [ -z "$DB_PASS" ]; then
-  read -sp "Enter the database password for database user '$DB_USER': " DB_PASS
-  echo ""
+  if [ -n "$DB_PASSWORD" ]; then
+    DB_PASS="$DB_PASSWORD"
+  else
+    echo "ERROR: Database password is not set. Please set the DB_PASSWORD environment variable before running this script."
+    echo "Example: export DB_PASSWORD=\"your_database_password\""
+    exit 1
+  fi
 fi
 
 echo "=== Deploying to Google Cloud Run ==="
