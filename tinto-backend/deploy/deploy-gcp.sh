@@ -151,8 +151,8 @@ gcloud run deploy $SERVICE_NAME \
   --region=$REGION \
   --service-account=$SA_EMAIL \
   --add-cloudsql-instances=$CONNECTION_NAME \
-  --set-secrets="/secrets/publicKey.pem=tinto-jwt-public-key:latest,/secrets/privateKey.pem=tinto-jwt-private-key:latest" \
-  --set-env-vars="DB_USERNAME=$DB_USER,DB_PASSWORD=$DB_PASS,DB_REACTIVE_URL=postgresql:///tinto?host=/cloudsql/${CONNECTION_NAME},DB_JDBC_URL=jdbc:postgresql:///tinto?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=${CONNECTION_NAME},GCP_PROJECT_ID=${PROJECT_ID},GCS_BUCKET=${BUCKET_NAME},GCS_PUBLIC_URL_PREFIX=https://storage.googleapis.com/${BUCKET_NAME},JWT_PUBLIC_KEY_LOCATION=file:/secrets/publicKey.pem,JWT_PRIVATE_KEY_LOCATION=file:/secrets/privateKey.pem" \
+  --set-secrets="/secrets/public/publicKey.pem=tinto-jwt-public-key:latest,/secrets/private/privateKey.pem=tinto-jwt-private-key:latest" \
+  --set-env-vars="DB_USERNAME=$DB_USER,DB_PASSWORD=$DB_PASS,DB_REACTIVE_URL=postgresql:///tinto?host=/cloudsql/${CONNECTION_NAME},DB_JDBC_URL=jdbc:postgresql:///tinto?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=${CONNECTION_NAME},GCP_PROJECT_ID=${PROJECT_ID},GCS_BUCKET=${BUCKET_NAME},GCS_PUBLIC_URL_PREFIX=https://storage.googleapis.com/${BUCKET_NAME},JWT_PUBLIC_KEY_LOCATION=file:/secrets/public/publicKey.pem,JWT_PRIVATE_KEY_LOCATION=file:/secrets/private/privateKey.pem" \
   --memory=512Mi \
   --allow-unauthenticated
 
