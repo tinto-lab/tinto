@@ -5,6 +5,11 @@ import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.inject.Inject
 import org.eclipse.microprofile.config.inject.ConfigProperty
+import org.jose4j.jwk.HttpsJwks
+import org.jose4j.keys.resolvers.HttpsJwksVerificationKeyResolver
+import org.jose4j.keys.resolvers.VerificationKeyResolver
+import org.jose4j.jwt.consumer.JwtConsumerBuilder
+import org.jose4j.jwt.consumer.InvalidJwtException
 
 data class ProviderClaims(
     val sub: String,
@@ -49,8 +54,43 @@ class GoogleTokenVerifier {
 
 @ApplicationScoped
 class AppleTokenVerifier {
+
+    @ConfigProperty(name = "tinto.auth.apple.client-id")
+    lateinit var clientId: String
+
+    var resolver: VerificationKeyResolver? = null
+
+    @PostConstruct
+    fun init() {
+        if (resolver == null) {
+            val httpsJwks = HttpsJwks("https://appleid.apple.com/auth/keys")
+            resolver = HttpsJwksVerificationKeyResolver(httpsJwks)
+        }
+    }
+
     fun verify(token: String): ProviderClaims {
-        TODO("Not yet implemented")
+        val jwtConsumer = JwtConsumerBuilder()
+            .setVerificationKeyResolver(resolver!!)
+            .setExpectedIssuer("https://appleid.apple.com")
+            .setExpectedAudience(clientId)
+            .setRequireExpirationTime()
+            .setAllowedClockSkewInSeconds(30)
+            .build()
+
+        try {
+            val claims = jwtConsumer.processToClaims(token)
+            val email = claims.getStringClaimValue("email")
+                ?: throw IllegalArgumentException("Apple token missing email claim")
+            val sub = claims.subject
+                ?: throw IllegalArgumentException("Apple token missing sub claim")
+            return ProviderClaims(
+                sub = sub,
+                email = email,
+                name = null
+            )
+        } catch (e: InvalidJwtException) {
+            throw IllegalArgumentException("Invalid or expired Apple ID token: ${e.message}", e)
+        }
     }
 }
 

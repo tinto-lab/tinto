@@ -27,7 +27,15 @@ struct AppView: View {
             if showsExpiryBanner {
                 SessionExpiryBanner(
                     isRenewing: authViewModel.isLoading,
-                    onRenew: { Task { await authViewModel.signInWithGoogle() } },
+                    onRenew: {
+                        Task {
+                            if authViewModel.loginProvider == "apple" {
+                                await authViewModel.signInWithApple()
+                            } else {
+                                await authViewModel.signInWithGoogle()
+                            }
+                        }
+                    },
                     onDismiss: { expiryBannerDismissed = true }
                 )
             }

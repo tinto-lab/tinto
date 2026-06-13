@@ -1,8 +1,11 @@
 import Foundation
 import GoogleSignIn
+import AuthenticationServices
 
 protocol AuthenticationServiceProtocol {
     func signInWithGoogle() async throws -> AuthenticationService.SignInResult
+    func signInWithApple() async throws -> AuthenticationService.SignInResult
+    func signInWithAppleToken(idToken: String, name: String?) async throws -> AuthenticationService.SignInResult
     func signOut()
 }
 
@@ -39,6 +42,47 @@ class AuthenticationService: AuthenticationServiceProtocol {
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
     }
 
+    // MARK: - Apple Sign In
+
+    private var appleSignInCoordinator: AppleSignInCoordinator?
+
+    func signInWithApple() async throws -> SignInResult {
+        defer {
+            self.appleSignInCoordinator = nil
+        }
+        let (idToken, appleName) = try await performAppleSignIn()
+        return try await signInWithAppleToken(idToken: idToken, name: appleName)
+    }
+
+    func signInWithAppleToken(idToken: String, name: String?) async throws -> SignInResult {
+        let authResponse = try await backendLogin(provider: "apple", idToken: idToken, name: name)
+        AuthTokenStore.shared.token = authResponse.token
+
+        let user = User(
+            id: UUID(uuidString: authResponse.userId) ?? UUID(),
+            name: name ?? "Apple User",
+            email: authResponse.email,
+            userTypes: authResponse.userTypes
+        )
+        return SignInResult(user: user, isNewUser: authResponse.isNewUser)
+    }
+
+    private func performAppleSignIn() async throws -> (idToken: String, name: String?) {
+        return try await withCheckedThrowingContinuation { continuation in
+            let provider = ASAuthorizationAppleIDProvider()
+            let request = provider.createRequest()
+            request.requestedScopes = [.fullName, .email]
+
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            let coordinator = AppleSignInCoordinator(continuation: continuation)
+            controller.delegate = coordinator
+            controller.presentationContextProvider = coordinator
+
+            self.appleSignInCoordinator = coordinator
+            controller.performRequests()
+        }
+    }
+
     // MARK: - Sign Out
 
     func signOut() {
@@ -56,14 +100,17 @@ class AuthenticationService: AuthenticationServiceProtocol {
         let isNewUser: Bool
     }
 
-    private func backendLogin(provider: String, idToken: String) async throws -> BackendAuthResponse {
+    private func backendLogin(provider: String, idToken: String, name: String? = nil) async throws -> BackendAuthResponse {
         guard let url = URL(string: "\(Config.baseURL)/auth/login") else {
             throw AuthenticationError.failed("Invalid auth URL")
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: [String: String] = ["provider": provider, "idToken": idToken]
+        var body: [String: String] = ["provider": provider, "idToken": idToken]
+        if let name {
+            body["name"] = name
+        }
         request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -71,6 +118,58 @@ class AuthenticationService: AuthenticationServiceProtocol {
             throw AuthenticationError.failed("Backend login failed")
         }
         return try JSONDecoder().decode(BackendAuthResponse.self, from: data)
+    }
+}
+
+// MARK: - Apple Sign In Coordinator
+
+class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private let continuation: CheckedContinuation<(idToken: String, name: String?), Error>
+
+    init(continuation: CheckedContinuation<(idToken: String, name: String?), Error>) {
+        self.continuation = continuation
+        super.init()
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = windowScene.windows.first else {
+            fatalError("No window available for Apple Sign In presentation")
+        }
+        return window
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        guard let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential else {
+            continuation.resume(throwing: AuthenticationError.failed("Invalid credential type"))
+            return
+        }
+
+        guard let identityTokenData = appleIDCredential.identityToken,
+              let identityTokenString = String(data: identityTokenData, encoding: .utf8) else {
+            continuation.resume(throwing: AuthenticationError.failed("No identity token returned"))
+            return
+        }
+
+        var name: String? = nil
+        if let fullName = appleIDCredential.fullName {
+            let given = fullName.givenName ?? ""
+            let family = fullName.familyName ?? ""
+            let joined = [given, family].filter { !$0.isEmpty }.joined(separator: " ")
+            if !joined.isEmpty {
+                name = joined
+            }
+        }
+
+        continuation.resume(returning: (idToken: identityTokenString, name: name))
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        if let error = error as? ASAuthorizationError, error.code == .canceled {
+            continuation.resume(throwing: AuthenticationError.cancelled)
+        } else {
+            continuation.resume(throwing: error)
+        }
     }
 }
 

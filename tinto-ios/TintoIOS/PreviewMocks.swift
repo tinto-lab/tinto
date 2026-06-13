@@ -81,6 +81,40 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
     }
 
+    func signInWithApple() async throws -> AuthenticationService.SignInResult {
+        if let error = signInError {
+            throw error
+        }
+        if let result = signInResult {
+            return result
+        }
+        
+        let user = User(
+            id: UUID(),
+            name: "Jane Doe (Apple)",
+            email: "jane.doe.apple@example.com",
+            userTypes: [.customer, .business]
+        )
+        return AuthenticationService.SignInResult(user: user, isNewUser: false)
+    }
+
+    func signInWithAppleToken(idToken: String, name: String?) async throws -> AuthenticationService.SignInResult {
+        if let error = signInError {
+            throw error
+        }
+        if let result = signInResult {
+            return result
+        }
+        
+        let user = User(
+            id: UUID(),
+            name: name ?? "Jane Doe (Apple)",
+            email: "jane.doe.apple@example.com",
+            userTypes: [.customer, .business]
+        )
+        return AuthenticationService.SignInResult(user: user, isNewUser: false)
+    }
+
     func signOut() {
         // No-op for mocks
     }

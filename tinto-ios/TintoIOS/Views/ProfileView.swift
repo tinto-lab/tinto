@@ -8,6 +8,7 @@
 import SwiftUI
 import GoogleSignIn
 import GoogleSignInSwift
+import AuthenticationServices
 
 struct ProfileView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
@@ -138,6 +139,15 @@ struct ProfileView: View {
                         .font(.subheadline)
                 }
 
+                SignInWithAppleButton(.signIn) { request in
+                    request.requestedScopes = [.fullName, .email]
+                } onCompletion: { result in
+                    handleAppleSignIn(result)
+                }
+                .frame(height: 50)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .padding(.horizontal, 40)
+
                 if let errorMessage = authViewModel.errorMessage {
                     Text(errorMessage)
                         .font(.caption)
@@ -149,7 +159,7 @@ struct ProfileView: View {
                         .padding(.horizontal, 40)
                 }
 
-                Text("Don't have an account? Sign up with Google above.")
+                Text("Don't have an account? Sign up above.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -179,6 +189,45 @@ struct ProfileView: View {
     private func handleGoogleSignIn() {
         Task {
             await authViewModel.signInWithGoogle()
+        }
+    }
+
+    private func handleAppleSignIn(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .success(let authorization):
+            guard let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let identityTokenData = appleIDCredential.identityToken,
+                  let identityTokenString = String(data: identityTokenData, encoding: .utf8) else {
+                authViewModel.errorMessage = "Failed to obtain Apple Identity Token"
+                return
+            }
+
+            var name: String? = nil
+            if let fullName = appleIDCredential.fullName {
+                let given = fullName.givenName ?? ""
+                let family = fullName.familyName ?? ""
+                let joined = [given, family].filter { !$0.isEmpty }.joined(separator: " ")
+                if !joined.isEmpty {
+                    name = joined
+                }
+            }
+
+            Task {
+                authViewModel.isLoading = true
+                authViewModel.errorMessage = nil
+                do {
+                    try await authViewModel.signInWithAppleToken(idToken: identityTokenString, name: name)
+                } catch {
+                    authViewModel.errorMessage = error.localizedDescription
+                }
+                authViewModel.isLoading = false
+            }
+        case .failure(let error):
+            if let appleError = error as? ASAuthorizationError, appleError.code == .canceled {
+                // Ignore cancellation
+            } else {
+                authViewModel.errorMessage = error.localizedDescription
+            }
         }
     }
 }

@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Observation
+import AuthenticationServices
 
 @Observable
 class AuthenticationViewModel {
@@ -23,6 +24,11 @@ class AuthenticationViewModel {
     private let authService: AuthenticationServiceProtocol
     private let userDefaultsKey = "currentUser"
     private let activeRoleKey = "activeRole"
+    private let loginProviderKey = "loginProvider"
+
+    var loginProvider: String? {
+        UserDefaults.standard.string(forKey: loginProviderKey)
+    }
 
     init(authService: AuthenticationServiceProtocol = AuthenticationService()) {
         self.authService = authService
@@ -42,6 +48,7 @@ class AuthenticationViewModel {
             currentUser = result.user
             isNewUser = result.isNewUser
             saveUser(result.user)
+            UserDefaults.standard.set("google", forKey: loginProviderKey)
             if activeRole == nil || !result.user.userTypes.contains(activeRole!) {
                 activeRole = result.user.userTypes.first
                 saveActiveRole()
@@ -54,6 +61,48 @@ class AuthenticationViewModel {
         isLoading = false
     }
 
+    @MainActor
+    func signInWithApple() async {
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            let result = try await authService.signInWithApple()
+            currentUser = result.user
+            isNewUser = result.isNewUser
+            saveUser(result.user)
+            UserDefaults.standard.set("apple", forKey: loginProviderKey)
+            if activeRole == nil || !result.user.userTypes.contains(activeRole!) {
+                activeRole = result.user.userTypes.first
+                saveActiveRole()
+            }
+        } catch {
+            if let authError = error as? AuthenticationError, case .cancelled = authError {
+                // Ignore cancellation
+            } else if let appleError = error as? ASAuthorizationError, appleError.code == .canceled {
+                // Ignore cancellation
+            } else {
+                errorMessage = error.localizedDescription
+            }
+            print("Apple Sign In failed: \(error)")
+        }
+
+        isLoading = false
+    }
+
+    @MainActor
+    func signInWithAppleToken(idToken: String, name: String?) async throws {
+        let result = try await authService.signInWithAppleToken(idToken: idToken, name: name)
+        currentUser = result.user
+        isNewUser = result.isNewUser
+        saveUser(result.user)
+        UserDefaults.standard.set("apple", forKey: loginProviderKey)
+        if activeRole == nil || !result.user.userTypes.contains(activeRole!) {
+            activeRole = result.user.userTypes.first
+            saveActiveRole()
+        }
+    }
+
     // MARK: - Sign Out
 
     @MainActor
@@ -63,6 +112,7 @@ class AuthenticationViewModel {
         activeRole = nil
         clearSavedUser()
         UserDefaults.standard.removeObject(forKey: activeRoleKey)
+        UserDefaults.standard.removeObject(forKey: loginProviderKey)
     }
 
     // MARK: - Session Expiry
