@@ -59,7 +59,7 @@ else
   DB_PASS=$(openssl rand -base64 12)
   
   gcloud sql instances create $INSTANCE_NAME \
-    --database-version=POSTGRES_15 \
+    --database-version=POSTGRES_18 \
     --tier=db-f1-micro \
     --region=$REGION \
     --root-password=$DB_PASS
