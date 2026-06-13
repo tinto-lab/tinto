@@ -65,6 +65,14 @@ class AuthenticationViewModel {
         UserDefaults.standard.removeObject(forKey: activeRoleKey)
     }
 
+    // MARK: - Session Expiry
+
+    @MainActor
+    func handleSessionExpiry() {
+        signOut()
+        errorMessage = "Your session has expired. Please sign in again."
+    }
+
     // MARK: - User Updates
 
     func updateUser(_ user: User) {

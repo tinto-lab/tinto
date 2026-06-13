@@ -10,10 +10,44 @@ import SwiftUI
 struct AppView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @Environment(AppNavigationState.self) private var navigationState
+    @Environment(AuthTokenStore.self) private var authTokenStore
+    @State private var expiryBannerDismissed = false
+
+    private static let expiryWarningWindow: TimeInterval = 24 * 60 * 60
+
+    private var showsExpiryBanner: Bool {
+        guard authViewModel.isAuthenticated, !expiryBannerDismissed,
+              let expiresAt = authTokenStore.tokenExpiresAt else { return false }
+        return expiresAt > .now && expiresAt <= .now.addingTimeInterval(Self.expiryWarningWindow)
+    }
 
     var body: some View {
         @Bindable var navigationState = navigationState
-        TabView(selection: $navigationState.selectedTab) {
+        VStack(spacing: 0) {
+            if showsExpiryBanner {
+                SessionExpiryBanner(
+                    isRenewing: authViewModel.isLoading,
+                    onRenew: { Task { await authViewModel.signInWithGoogle() } },
+                    onDismiss: { expiryBannerDismissed = true }
+                )
+            }
+            tabs
+        }
+        .task {
+            // Token already past its exp at launch: don't wait for the first
+            // 401 — reset auth state and land on the sign-in screen now.
+            if authViewModel.isAuthenticated,
+               let expiresAt = authTokenStore.tokenExpiresAt,
+               expiresAt <= .now {
+                authViewModel.handleSessionExpiry()
+                navigationState.selectedTab = .profile
+            }
+        }
+    }
+
+    private var tabs: some View {
+        @Bindable var navigationState = navigationState
+        return TabView(selection: $navigationState.selectedTab) {
             if authViewModel.activeRole == .business {
                 Tab("Vendors", systemImage: "storefront", value: AppTab.vendorManagement) {
                     VendorManagementView()
@@ -38,6 +72,64 @@ struct AppView: View {
                 ProfileView()
             }
         }
+        .onChange(of: authTokenStore.token) { _, newToken in
+            if newToken != nil {
+                // A fresh token starts a fresh session — a dismissal from the
+                // previous session no longer applies.
+                expiryBannerDismissed = false
+            }
+            // Token cleared by APIClient on a 401 (or any external invalidation)
+            // while the UI still shows a signed-in user: reset auth state and
+            // land on the sign-in screen.
+            if newToken == nil && authViewModel.isAuthenticated {
+                authViewModel.handleSessionExpiry()
+                navigationState.selectedTab = .profile
+            }
+        }
+    }
+}
+
+private struct SessionExpiryBanner: View {
+    let isRenewing: Bool
+    let onRenew: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.subheadline)
+                .foregroundStyle(Color.claudeCrail)
+
+            Text("Your session expires soon.")
+                .font(.subheadline)
+                .foregroundStyle(Color.claudeInk)
+
+            Spacer()
+
+            Button(action: onRenew) {
+                if isRenewing {
+                    ProgressView()
+                        .tint(Color.claudeCrail)
+                } else {
+                    Text("Renew")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Color.claudeCrail)
+                }
+            }
+            .disabled(isRenewing)
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.claudeSubtle)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color.claudeCrail.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.claudeBackground)
     }
 }
 

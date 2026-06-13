@@ -77,11 +77,18 @@ struct APIClient: APIClientProtocol {
 
     nonisolated private func execute(_ request: URLRequest) async throws -> Data {
         var req = request
-        if let token = await AuthTokenStore.shared.token {
+        let token = await AuthTokenStore.shared.token
+        if let token {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         let (data, response) = try await URLSession.shared.data(for: req)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            // A 401 on a request that carried a token means the token is expired or
+            // revoked — clear it so the app falls back to the signed-out state.
+            if http.statusCode == 401, token != nil {
+                await MainActor.run { AuthTokenStore.shared.token = nil }
+                throw APIError(statusCode: 401, message: "Your session has expired. Please sign in again.")
+            }
             let message = (try? JSONDecoder().decode([String: String].self, from: data))?["message"]
                 ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             throw APIError(statusCode: http.statusCode, message: message)
