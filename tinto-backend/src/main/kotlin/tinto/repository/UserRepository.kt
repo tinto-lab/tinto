@@ -146,4 +146,9 @@ class UserRepository(
         ).execute(Tuple.of(userId, role.name)).awaitSuspending()
         return rows.rowCount() > 0
     }
+
+    suspend fun delete(userId: UUID, txClient: SqlClient? = null) {
+        (txClient ?: client).preparedQuery("DELETE FROM users WHERE id = $1")
+            .execute(Tuple.of(userId)).awaitSuspending()
+    }
 }

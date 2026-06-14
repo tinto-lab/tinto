@@ -15,6 +15,7 @@ import org.hamcrest.CoreMatchers.not
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
+import java.util.UUID
 
 private const val TEST_USER_ID = "00000000-0000-0000-0000-000000000001"
 private const val OTHER_USER_ID = "00000000-0000-0000-0000-000000000002"
@@ -132,6 +133,55 @@ class UserResourceTest {
     fun `DELETE role returns 401 when unauthenticated`() {
         given()
             .`when`().delete("/users/$TEST_USER_ID/roles/CUSTOMER")
+            .then()
+            .statusCode(401)
+    }
+
+    // --- DELETE /users/{userId} ---
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `DELETE user deletes user and cascades check-ins, returning 204`() {
+        runBlocking {
+            client.preparedQuery(
+                """
+                INSERT INTO check_ins (user_id, cafe_id, qr_jti, expires_at)
+                VALUES ($1, 'cafe-1', 'jti-1', now() + interval '1 hour')
+                """.trimIndent()
+            ).execute(io.vertx.mutiny.sqlclient.Tuple.of(UUID.fromString(TEST_USER_ID))).awaitSuspending()
+        }
+
+        given()
+            .`when`().delete("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(204)
+
+        // Verify that the user is gone
+        runBlocking {
+            val userRows = client.preparedQuery("SELECT COUNT(*) AS cnt FROM users WHERE id = $1")
+                .execute(io.vertx.mutiny.sqlclient.Tuple.of(UUID.fromString(TEST_USER_ID))).awaitSuspending()
+            org.junit.jupiter.api.Assertions.assertEquals(0L, userRows.first().getLong("cnt"))
+
+            // Verify that the check-in is gone (cascade delete worked!)
+            val checkInRows = client.preparedQuery("SELECT COUNT(*) AS cnt FROM check_ins WHERE user_id = $1")
+                .execute(io.vertx.mutiny.sqlclient.Tuple.of(UUID.fromString(TEST_USER_ID))).awaitSuspending()
+            org.junit.jupiter.api.Assertions.assertEquals(0L, checkInRows.first().getLong("cnt"))
+        }
+    }
+
+    @Test
+    @TestSecurity(user = OTHER_USER_ID)
+    fun `DELETE user returns 403 when JWT user does not match path userId`() {
+        given()
+            .`when`().delete("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    fun `DELETE user returns 401 when unauthenticated`() {
+        given()
+            .`when`().delete("/users/$TEST_USER_ID")
             .then()
             .statusCode(401)
     }

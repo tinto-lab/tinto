@@ -41,10 +41,8 @@ nb-configuration.xml
 .certs/
 
 # JWT keys
-src/main/resources/privateKey.pem
-src/main/resources/publicKey.pem
-src/test/resources/privateKey.pem
-src/test/resources/publicKey.pem
+*.pem
+*.p8
 
 
 # Local application config overrides
