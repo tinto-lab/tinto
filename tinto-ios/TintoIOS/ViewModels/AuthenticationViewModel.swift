@@ -115,6 +115,41 @@ class AuthenticationViewModel {
         UserDefaults.standard.removeObject(forKey: loginProviderKey)
     }
 
+    // MARK: - Account Deletion
+
+    @MainActor
+    func deleteAccount() async throws {
+        guard let user = currentUser else { return }
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            var appleCode: String? = nil
+            if loginProvider == "apple" {
+                // Prompt user to re-authenticate with Apple to get revocation authorizationCode
+                let (_, _, code) = try await authService.performAppleSignInForRevocation()
+                appleCode = code
+            }
+
+            // Call backend to delete user account
+            try await authService.deleteAccount(userId: user.id, appleCode: appleCode)
+
+            // Success, now clean up client-side provider sessions
+            if loginProvider == "google" {
+                try? await authService.disconnectGoogle()
+            }
+
+            // Finally, sign out locally
+            signOut()
+        } catch {
+            errorMessage = error.localizedDescription
+            isLoading = false
+            throw error
+        }
+
+        isLoading = false
+    }
+
     // MARK: - Session Expiry
 
     @MainActor

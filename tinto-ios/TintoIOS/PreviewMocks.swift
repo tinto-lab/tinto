@@ -118,6 +118,18 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
     func signOut() {
         // No-op for mocks
     }
+
+    func performAppleSignInForRevocation() async throws -> (idToken: String, name: String?, authorizationCode: String?) {
+        return (idToken: "mock-id-token", name: "Jane Doe (Apple)", authorizationCode: "mock-auth-code")
+    }
+
+    func deleteAccount(userId: UUID, appleCode: String?) async throws {
+        // No-op for mocks
+    }
+
+    func disconnectGoogle() async throws {
+        // No-op for mocks
+    }
 }
 
 // MARK: - Preview Mock Data Generators

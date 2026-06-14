@@ -11,9 +11,11 @@ import GoogleSignInSwift
 import AuthenticationServices
 
 struct ProfileView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @State private var profileViewModel: ProfileViewModel
     @State private var roleToConfirm: User.UserType?
+    @State private var showDeleteConfirmation = false
     @AppStorage("colorScheme") private var colorSchemePreference = "system"
 
     init(apiClient: APIClientProtocol = APIClient.shared) {
@@ -80,6 +82,9 @@ struct ProfileView: View {
                 Button("Sign Out", role: .destructive) {
                     authViewModel.signOut()
                 }
+                Button("Delete Account", role: .destructive) {
+                    showDeleteConfirmation = true
+                }
             }
         }
         .scrollContentBackground(.hidden)
@@ -105,6 +110,24 @@ struct ProfileView: View {
                 Text("You'll be able to use Tinto as a \(role.displayName).")
             }
         }
+        .confirmationDialog(
+            "Delete Account?",
+            isPresented: $showDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Permanently", role: .destructive) {
+                Task {
+                    do {
+                        try await authViewModel.deleteAccount()
+                    } catch {
+                        // Error is stored and displayed in VM
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This action cannot be undone. All your data, including check-ins and reviews, will be permanently deleted.")
+        }
     }
 
     // MARK: - Unauthenticated
@@ -120,18 +143,30 @@ struct ProfileView: View {
 
                 Text("Tinto")
                     .font(.system(size: 40, weight: .bold))
+                    .fontDesign(.monospaced)
             }
 
             Spacer()
 
             VStack(spacing: 20) {
                 if isGoogleSignInConfigured {
-                    GoogleSignInButton(
-                        scheme: .light,
-                        action: handleGoogleSignIn
-                    )
+                    Button(action: handleGoogleSignIn) {
+                        HStack(spacing: 8) {
+                            Image("GoogleLogo")
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 18, height: 18)
+                            
+                            Text("Sign in with Google")
+                                .font(.body.weight(.medium))
+                                .fontDesign(.default)
+                                .foregroundStyle(colorScheme == .dark ? .white : .black)
+                        }
+                    }
+                    .buttonStyle(GoogleSignInButtonStyle(colorScheme: colorScheme))
                     .frame(height: 50)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
                     .padding(.horizontal, 40)
                 } else {
                     Text("Google Sign In not configured")
@@ -144,8 +179,10 @@ struct ProfileView: View {
                 } onCompletion: { result in
                     handleAppleSignIn(result)
                 }
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .black : .white)
                 .frame(height: 50)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
                 .padding(.horizontal, 40)
 
                 if let errorMessage = authViewModel.errorMessage {
@@ -168,7 +205,7 @@ struct ProfileView: View {
             .padding(.bottom, 48)
         }
         .background(Color.claudeBackground.ignoresSafeArea())
-        .navigationTitle("Sign In")
+        .navigationTitle("")
         .overlay {
             if authViewModel.isLoading {
                 Color.claudeInk.opacity(0.3)
@@ -228,6 +265,26 @@ struct ProfileView: View {
             } else {
                 authViewModel.errorMessage = error.localizedDescription
             }
+        }
+    }
+}
+
+// MARK: - Custom Button Styles
+
+private struct GoogleSignInButtonStyle: ButtonStyle {
+    var colorScheme: ColorScheme
+    
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(backgroundColor(isPressed: configuration.isPressed))
+    }
+    
+    private func backgroundColor(isPressed: Bool) -> Color {
+        if colorScheme == .dark {
+            return isPressed ? Color(white: 0.15) : Color.black
+        } else {
+            return isPressed ? Color(white: 0.9) : Color.white
         }
     }
 }

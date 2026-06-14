@@ -7,6 +7,9 @@ protocol AuthenticationServiceProtocol {
     func signInWithApple() async throws -> AuthenticationService.SignInResult
     func signInWithAppleToken(idToken: String, name: String?) async throws -> AuthenticationService.SignInResult
     func signOut()
+    func performAppleSignInForRevocation() async throws -> (idToken: String, name: String?, authorizationCode: String?)
+    func deleteAccount(userId: UUID, appleCode: String?) async throws
+    func disconnectGoogle() async throws
 }
 
 class AuthenticationService: AuthenticationServiceProtocol {
@@ -50,7 +53,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
         defer {
             self.appleSignInCoordinator = nil
         }
-        let (idToken, appleName) = try await performAppleSignIn()
+        let (idToken, appleName, _) = try await performAppleSignIn()
         return try await signInWithAppleToken(idToken: idToken, name: appleName)
     }
 
@@ -67,7 +70,14 @@ class AuthenticationService: AuthenticationServiceProtocol {
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
     }
 
-    private func performAppleSignIn() async throws -> (idToken: String, name: String?) {
+    func performAppleSignInForRevocation() async throws -> (idToken: String, name: String?, authorizationCode: String?) {
+        defer {
+            self.appleSignInCoordinator = nil
+        }
+        return try await performAppleSignIn()
+    }
+
+    private func performAppleSignIn() async throws -> (idToken: String, name: String?, authorizationCode: String?) {
         return try await withCheckedThrowingContinuation { continuation in
             let provider = ASAuthorizationAppleIDProvider()
             let request = provider.createRequest()
@@ -80,6 +90,33 @@ class AuthenticationService: AuthenticationServiceProtocol {
 
             self.appleSignInCoordinator = coordinator
             controller.performRequests()
+        }
+    }
+
+    // MARK: - Account Deletion
+
+    func deleteAccount(userId: UUID, appleCode: String?) async throws {
+        var urlString = "\(Config.baseURL)/users/\(userId.uuidString)"
+        if let appleCode {
+            if let encoded = appleCode.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                urlString += "?appleCode=\(encoded)"
+            }
+        }
+        guard let url = URL(string: urlString) else {
+            throw AuthenticationError.failed("Invalid delete URL")
+        }
+        _ = try await APIClient.shared.delete(url)
+    }
+
+    func disconnectGoogle() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            GIDSignIn.sharedInstance.disconnect { error in
+                if let error = error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
         }
     }
 
@@ -124,9 +161,9 @@ class AuthenticationService: AuthenticationServiceProtocol {
 // MARK: - Apple Sign In Coordinator
 
 class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
-    private let continuation: CheckedContinuation<(idToken: String, name: String?), Error>
+    private let continuation: CheckedContinuation<(idToken: String, name: String?, authorizationCode: String?), Error>
 
-    init(continuation: CheckedContinuation<(idToken: String, name: String?), Error>) {
+    init(continuation: CheckedContinuation<(idToken: String, name: String?, authorizationCode: String?), Error>) {
         self.continuation = continuation
         super.init()
     }
@@ -161,7 +198,12 @@ class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAut
             }
         }
 
-        continuation.resume(returning: (idToken: identityTokenString, name: name))
+        var authCodeString: String? = nil
+        if let authCodeData = appleIDCredential.authorizationCode {
+            authCodeString = String(data: authCodeData, encoding: .utf8)
+        }
+
+        continuation.resume(returning: (idToken: identityTokenString, name: name, authorizationCode: authCodeString))
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
