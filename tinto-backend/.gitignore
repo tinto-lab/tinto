@@ -43,6 +43,9 @@ nb-configuration.xml
 # JWT keys
 src/main/resources/privateKey.pem
 src/main/resources/publicKey.pem
+src/test/resources/privateKey.pem
+src/test/resources/publicKey.pem
+
 
 # Local application config overrides
 application.properties.local

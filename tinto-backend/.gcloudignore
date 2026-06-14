@@ -39,3 +39,11 @@ nb-configuration.xml
 application.properties.local
 .kotlin
 PRODUCTION_READINESS_PLAN.md
+
+# JWT keys
+src/main/resources/privateKey.pem
+src/main/resources/publicKey.pem
+src/test/resources/privateKey.pem
+src/test/resources/publicKey.pem
+
+

@@ -67,3 +67,9 @@ compileTestKotlin {
         jvmTarget = JvmTarget.JVM_25
     }
 }
+
+processResources {
+    exclude 'privateKey.pem'
+    exclude 'publicKey.pem'
+}
+

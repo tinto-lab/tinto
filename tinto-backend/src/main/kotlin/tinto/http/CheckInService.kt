@@ -11,6 +11,7 @@ import jakarta.ws.rs.core.Response
 import tinto.repository.CheckInRepository
 import tinto.repository.LoyaltyCardRepository
 import tinto.repository.LoyaltyProgramRepository
+import org.eclipse.microprofile.config.inject.ConfigProperty
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.Signature
@@ -28,15 +29,24 @@ class CheckInService(
     private val checkInRepository: CheckInRepository,
     private val loyaltyProgramRepository: LoyaltyProgramRepository,
     private val loyaltyCardRepository: LoyaltyCardRepository,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    @param:ConfigProperty(name = "mp.jwt.verify.publickey.location") private val publicKeyLocation: String
 ) {
 
     private lateinit var publicKey: PublicKey
 
     @PostConstruct
     fun init() {
-        val pemStripped = CheckInService::class.java.getResourceAsStream("/publicKey.pem")!!
-            .reader().readText()
+        val pemContent = if (publicKeyLocation.startsWith("file:")) {
+            java.io.File(publicKeyLocation.substring(5)).readText()
+        } else {
+            val resourcePath = if (publicKeyLocation.startsWith("/")) publicKeyLocation else "/$publicKeyLocation"
+            CheckInService::class.java.getResourceAsStream(resourcePath)
+                ?.reader()?.readText()
+                ?: throw IllegalStateException("Public key not found: $publicKeyLocation. Ensure the key is on the classpath or mount it using 'file:' prefix.")
+        }
+
+        val pemStripped = pemContent
             .replace("-----BEGIN PUBLIC KEY-----", "")
             .replace("-----END PUBLIC KEY-----", "")
             .replace(Regex("\\s"), "")

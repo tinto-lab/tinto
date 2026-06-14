@@ -1,5 +1,13 @@
-*
-!build/*-runner
-!build/*-runner.jar
-!build/lib/*
-!build/quarkus-app/*
+# Ignore local build directories and files
+build/
+.gradle/
+.idea/
+.kotlin/
+.certs/
+.env
+
+# Ignore credentials and keys
+src/main/resources/privateKey.pem
+src/main/resources/publicKey.pem
+src/test/resources/privateKey.pem
+src/test/resources/publicKey.pem
