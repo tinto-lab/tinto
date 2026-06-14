@@ -13,7 +13,7 @@ struct AppView: View {
     @Environment(AuthTokenStore.self) private var authTokenStore
     @State private var expiryBannerDismissed = false
 
-    private static let expiryWarningWindow: TimeInterval = 24 * 60 * 60
+    private static let expiryWarningWindow: TimeInterval = 5 * 60 // 5 minutes
 
     private var showsExpiryBanner: Bool {
         guard authViewModel.isAuthenticated, !expiryBannerDismissed,

@@ -126,7 +126,6 @@ class VendorPhotoResourceTest {
             .statusCode(200)
             .body("$.size()", `is`(1))
     }
-
     // ── GET content ─────────────────────────────────────────────────────────────
 
     @Test

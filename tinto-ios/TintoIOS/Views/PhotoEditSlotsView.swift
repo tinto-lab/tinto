@@ -109,7 +109,8 @@ struct PhotoEditSlotsView: View {
     }
 
     private func handleImage(_ image: UIImage) {
-        guard let data = image.jpegData(compressionQuality: 0.8) else { return }
+        let resizedImage = image.resized(toMaxDimension: 1200)
+        guard let data = resizedImage.jpegData(compressionQuality: 0.75) else { return }
         let replaceId = pendingReplaceId
         pendingReplaceId = nil
         Task {
@@ -150,6 +151,35 @@ private struct CameraPickerView: UIViewControllerRepresentable {
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
             parent.dismiss()
+        }
+    }
+}
+
+private extension UIImage {
+    func resized(toMaxDimension maxDimension: CGFloat) -> UIImage {
+        let aspectRatio = size.width / size.height
+        var newSize: CGSize
+        
+        if aspectRatio > 1 {
+            // Landscape
+            let newWidth = min(size.width, maxDimension)
+            newSize = CGSize(width: newWidth, height: newWidth / aspectRatio)
+        } else {
+            // Portrait or Square
+            let newHeight = min(size.height, maxDimension)
+            newSize = CGSize(width: newHeight * aspectRatio, height: newHeight)
+        }
+        
+        // Return self if already smaller than the max dimension
+        if size.width <= newSize.width && size.height <= newSize.height {
+            return self
+        }
+        
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1.0 // Render with 1.0 scale to keep exact pixel dimensions
+        let renderer = UIGraphicsImageRenderer(size: newSize, format: format)
+        return renderer.image { _ in
+            draw(in: CGRect(origin: .zero, size: newSize))
         }
     }
 }
