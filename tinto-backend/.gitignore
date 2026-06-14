@@ -50,5 +50,8 @@ application.properties.local
 # session compiled file
 .kotlin
 
+# local test file uploads
+file-uploads
+
 # Local review notes (not for commit)
 PRODUCTION_READINESS_PLAN.md
