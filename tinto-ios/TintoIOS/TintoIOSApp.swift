@@ -35,14 +35,14 @@ struct TintoIOSApp: App {
         appearance.configureWithDefaultBackground()
         
         // Large navigation titles
-        if let largeDescriptor = UIFont.systemFont(ofSize: 34, weight: .bold).fontDescriptor.withDesign(.serif) {
+        if let largeDescriptor = UIFont.systemFont(ofSize: 34, weight: .bold).fontDescriptor.withDesign(.default) {
             appearance.largeTitleTextAttributes = [
                 .font: UIFont(descriptor: largeDescriptor, size: 34)
             ]
         }
         
         // Standard/Inline navigation titles
-        if let titleDescriptor = UIFont.systemFont(ofSize: 17, weight: .bold).fontDescriptor.withDesign(.serif) {
+        if let titleDescriptor = UIFont.systemFont(ofSize: 17, weight: .bold).fontDescriptor.withDesign(.default) {
             appearance.titleTextAttributes = [
                 .font: UIFont(descriptor: titleDescriptor, size: 17)
             ]
@@ -71,7 +71,7 @@ struct TintoIOSApp: App {
                 .environment(navigationState)
                 .environment(AuthTokenStore.shared)
                 .tint(.claudeInk)
-                .fontDesign(.serif)
+                .font(.default)
                 .preferredColorScheme(preferredColorScheme)
                 .onOpenURL { url in
                     GIDSignIn.sharedInstance.handle(url)
