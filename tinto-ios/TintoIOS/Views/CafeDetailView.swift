@@ -70,16 +70,27 @@ struct CafeDetailView: View {
                 // Action buttons — hidden for owner
                 if !isOwner {
                     HStack(spacing: 10) {
-                        NavigationLink(value: ExploreDestination.writeReview(cafe)) {
-                            Label("Write a Review", systemImage: "square.and.pencil")
+                        if authTokenStore.token != nil {
+                            NavigationLink(value: ExploreDestination.writeReview(cafe)) {
+                                Label("Write a Review", systemImage: "square.and.pencil")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.claudeInk)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Label("Sign in to review", systemImage: "square.and.pencil")
                                 .font(.subheadline)
-                                .foregroundStyle(Color.claudeInk)
+                                .foregroundStyle(Color.claudeSubtle.opacity(0.5))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
+                                .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.2), lineWidth: 1))
+                                .accessibilityLabel("Sign in to write a review")
                         }
-                        .buttonStyle(.plain)
 
                         if authTokenStore.token != nil {
                             NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
@@ -100,6 +111,15 @@ struct CafeDetailView: View {
                                     }
                             }
                             .buttonStyle(.plain)
+                        } else {
+                            Label("Sign in for loyalty card", systemImage: "creditcard")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.claudeSubtle.opacity(0.5))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.2), lineWidth: 1))
+                                .accessibilityLabel("Sign in to view your loyalty card")
                         }
                     }
                     .padding(.horizontal)

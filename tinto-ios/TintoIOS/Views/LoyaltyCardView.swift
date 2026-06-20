@@ -4,6 +4,9 @@ struct LoyaltyCardView: View {
     let vendorId: UUID
     let cafeName: String
     @Bindable var viewModel: LoyaltyCardViewModel
+    @Environment(AuthTokenStore.self) private var authTokenStore
+
+    private var isSignedIn: Bool { authTokenStore.token != nil }
 
     private var activeCard: LoyaltyCard? {
         viewModel.cards.first { $0.status == .active }
@@ -20,7 +23,9 @@ struct LoyaltyCardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if viewModel.isLoading {
+                if !isSignedIn {
+                    SignedOutCardState()
+                } else if viewModel.isLoading {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
@@ -59,6 +64,7 @@ struct LoyaltyCardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .background(Color.claudeBackground.ignoresSafeArea())
         .task {
+            guard isSignedIn else { return }
             await viewModel.load(vendorId: vendorId)
         }
     }
@@ -245,6 +251,23 @@ private struct EmptyCardState: View {
     }
 }
 
+private struct SignedOutCardState: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "creditcard")
+                .font(.system(size: 56))
+                .foregroundStyle(Color.secondary.opacity(0.4))
+            Text("Sign in to view your loyalty card.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 60)
+    }
+}
+
 // MARK: - Previews
 
 @MainActor
@@ -265,16 +288,23 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
                 programStartedAt: Calendar.current.date(byAdding: .month, value: -3, to: .now)!)
 }
 
+@MainActor private func previewAuth(signedIn: Bool = true) -> AuthTokenStore {
+    AuthTokenStore.shared.token = signedIn ? "preview.signed.in" : nil
+    return AuthTokenStore.shared
+}
+
 #Preview("In Progress") {
     NavigationStack {
         LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 3)]))
     }
+    .environment(previewAuth())
 }
 
 #Preview("Reward Ready") {
     NavigationStack {
         LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 5, status: .redeemable)]))
     }
+    .environment(previewAuth())
 }
 
 #Preview("Active + Redeemable") {
@@ -284,6 +314,7 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
             card(stamps: 5, status: .redeemable),
         ]))
     }
+    .environment(previewAuth())
 }
 
 #Preview("Two Redeemable") {
@@ -293,18 +324,21 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
             card(stamps: 5, status: .redeemable),
         ]))
     }
+    .environment(previewAuth())
 }
 
 #Preview("Empty") {
     NavigationStack {
         LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([]))
     }
+    .environment(previewAuth())
 }
 
 #Preview("Redeemed") {
     NavigationStack {
         LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 5, status: .redeemed)]))
     }
+    .environment(previewAuth())
 }
 
 #Preview("Active + Redeemed") {
@@ -314,4 +348,12 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
             card(stamps: 5, status: .redeemed),
         ]))
     }
+    .environment(previewAuth())
+}
+
+#Preview("Signed Out") {
+    NavigationStack {
+        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([]))
+    }
+    .environment(previewAuth(signedIn: false))
 }

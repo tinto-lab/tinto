@@ -5,9 +5,12 @@ struct WriteReviewView: View {
     let vendorName: String
     @Bindable var viewModel: ReviewViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(AuthTokenStore.self) private var authTokenStore
 
     @State private var selectedRating = 0
     @State private var comment = ""
+
+    private var isSignedIn: Bool { authTokenStore.token != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -46,6 +49,14 @@ struct WriteReviewView: View {
 
             Spacer()
 
+            if !isSignedIn {
+                Text("Sign in to write a review.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal)
+            }
+
             Button {
                 Task {
                     let success = await viewModel.submitReview(
@@ -65,11 +76,11 @@ struct WriteReviewView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(selectedRating == 0 ? Color.secondary.opacity(0.3) : Color.claudeInk)
+                .background(selectedRating == 0 || !isSignedIn ? Color.secondary.opacity(0.3) : Color.claudeInk)
                 .foregroundStyle(.white)
                 .cornerRadius(12)
             }
-            .disabled(selectedRating == 0 || viewModel.isSubmitting)
+            .disabled(selectedRating == 0 || viewModel.isSubmitting || !isSignedIn)
             .padding(.horizontal)
             .padding(.bottom)
         }
@@ -86,6 +97,7 @@ struct WriteReviewView: View {
         vendorName: "The Daily Grind",
         viewModel: ReviewViewModel()
     )
+    .environment(AuthTokenStore.shared)
 }
 
 #Preview("Rating selected") {
@@ -95,4 +107,5 @@ struct WriteReviewView: View {
         vendorName: "The Daily Grind",
         viewModel: vm
     )
+    .environment(AuthTokenStore.shared)
 }
