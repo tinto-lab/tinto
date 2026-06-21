@@ -1,14 +1,15 @@
 import Foundation
 
 enum Config {
-    // Cloud Production URL
-//    static let baseURL = "https://tinto-backend-173585933540.europe-west1.run.app"
-    
-    // Local Development URL
-    
+    // Cloud Production URL — used for all device builds (including App Store).
+    static let productionBaseURL = "https://tinto-backend-173585933540.europe-west1.run.app"
+
+    // Local Development URL — only used when running in the simulator.
+    static let localBaseURL = "http://localhost:8080"
+
     #if targetEnvironment(simulator)
-    static let baseURL = "http://localhost:8080"
+    static let baseURL = localBaseURL
     #else
-    static let baseURL = "http://Weis-MacBook-Pro.local:8080"
+    static let baseURL = productionBaseURL
     #endif
 }
