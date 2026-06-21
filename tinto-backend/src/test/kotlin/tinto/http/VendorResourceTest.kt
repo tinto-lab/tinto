@@ -15,6 +15,7 @@ import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
+import tinto.repository.LoyaltyProgramRepository
 import tinto.repository.VendorRepository
 import java.util.UUID
 
@@ -27,6 +28,9 @@ class VendorResourceTest {
 
     @Inject
     lateinit var vendorRepository: VendorRepository
+
+    @Inject
+    lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
 
     private val ownerId = UUID.fromString("00000000-0000-0000-0000-000000000099")
 
@@ -50,6 +54,27 @@ class VendorResourceTest {
             .then()
             .statusCode(200)
             .body("$.size()", `is`(3))
+    }
+
+    @Test
+    fun `GET vendors returns hasActiveLoyaltyProgram false when no program exists`() {
+        given()
+            .`when`().get("/vendors")
+            .then()
+            .statusCode(200)
+            .body("[0].hasActiveLoyaltyProgram", `is`(false))
+    }
+
+    @Test
+    fun `GET vendors returns hasActiveLoyaltyProgram true when active program exists`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        runBlocking { loyaltyProgramRepository.create(vendorId, goalCount = 5) }
+
+        given()
+            .`when`().get("/vendors")
+            .then()
+            .statusCode(200)
+            .body("[0].hasActiveLoyaltyProgram", `is`(true))
     }
 
     @Test

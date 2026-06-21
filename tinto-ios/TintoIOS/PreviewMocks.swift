@@ -160,7 +160,8 @@ struct PreviewMocks {
             instagramURL: "https://instagram.com/dailygrind",
             email: "hello@dailygrind.com",
             phoneNumber: "+1 234 567 8900",
-            location: Cafe.Location(latitude: 37.7749, longitude: -122.4194)
+            location: Cafe.Location(latitude: 37.7749, longitude: -122.4194),
+            hasActiveLoyaltyProgram: true
         )
     }
     

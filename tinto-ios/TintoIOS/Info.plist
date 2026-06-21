@@ -15,9 +15,5 @@
 	</array>
 	<key>GIDClientID</key>
 	<string>297464887790-fjc2glduljmf65vg040b4pcae81jukic.apps.googleusercontent.com</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Tinto needs camera access to scan QR codes.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Tinto uses your location to set your venue's coordinates.</string>
 </dict>
 </plist>

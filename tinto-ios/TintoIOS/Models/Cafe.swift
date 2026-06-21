@@ -16,6 +16,7 @@ struct Cafe: Identifiable, Codable, Hashable {
     let email: String?
     let phoneNumber: String?
     let location: Location?
+    let hasActiveLoyaltyProgram: Bool
 
     struct Location: Codable, Hashable {
         let latitude: Double
@@ -28,7 +29,7 @@ struct Cafe: Identifiable, Codable, Hashable {
         case email
         case phoneNumber = "phone_number"
         case location
+        case hasActiveLoyaltyProgram
     }
-    
-}
 
+}

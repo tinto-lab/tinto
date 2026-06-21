@@ -24,7 +24,8 @@ extension Vendor {
             phoneNumber: phoneNumber,
             location: (latitude != nil && longitude != nil)
                 ? Cafe.Location(latitude: latitude!, longitude: longitude!)
-                : nil
+                : nil,
+            hasActiveLoyaltyProgram: false
         )
     }
 }

@@ -25,25 +25,33 @@ class VendorRepository(
         country = row.getString("country"),
         address = row.getString("address"),
         createdAt = row.getOffsetDateTime("created_at"),
+        hasActiveLoyaltyProgram = row.getBoolean("has_active_loyalty_program"),
     )
+
+    private val selectWithLoyalty = """
+        SELECT v.id, v.owner_id, v.name, v.instagram_url, v.email, v.phone_number,
+               v.latitude, v.longitude, v.country, v.address, v.created_at,
+               EXISTS(SELECT 1 FROM loyalty_programs lp WHERE lp.vendor_id = v.id AND lp.is_active = true) AS has_active_loyalty_program
+        FROM vendors v
+    """.trimIndent()
 
     suspend fun findAll(): List<Vendor> {
         val rows = client.preparedQuery(
-            "SELECT id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at FROM vendors ORDER BY created_at"
+            "$selectWithLoyalty ORDER BY v.created_at"
         ).execute().awaitSuspending()
         return rows.map { rowToVendor(it) }
     }
 
     suspend fun findByOwner(ownerId: UUID): List<Vendor> {
         val rows = client.preparedQuery(
-            "SELECT id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at FROM vendors WHERE owner_id = $1 ORDER BY created_at"
+            "$selectWithLoyalty WHERE v.owner_id = \$1 ORDER BY v.created_at"
         ).execute(Tuple.of(ownerId)).awaitSuspending()
         return rows.map { rowToVendor(it) }
     }
 
     suspend fun findByNameContaining(name: String): List<Vendor> {
         val rows = client.preparedQuery(
-            "SELECT id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at FROM vendors WHERE name ILIKE $1 ORDER BY created_at"
+            "$selectWithLoyalty WHERE v.name ILIKE \$1 ORDER BY v.created_at"
         ).execute(Tuple.of("%$name%")).awaitSuspending()
         return rows.map { rowToVendor(it) }
     }
@@ -63,7 +71,7 @@ class VendorRepository(
             """
             INSERT INTO vendors (owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            RETURNING id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at
+            RETURNING *, false AS has_active_loyalty_program
             """.trimIndent()
         ).execute(Tuple.from(listOf(ownerId, name, instagramUrl, email, phoneNumber, latitude, longitude, country, address)))
             .awaitSuspending()
@@ -87,7 +95,7 @@ class VendorRepository(
             SET name=$2, instagram_url=$3, email=$4, phone_number=$5,
                 latitude=$6, longitude=$7, country=$8, address=$9
             WHERE id=$1
-            RETURNING id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at
+            RETURNING *, false AS has_active_loyalty_program
             """.trimIndent()
         ).execute(Tuple.from(listOf(id, name, instagramUrl, email, phoneNumber, latitude, longitude, country, address)))
             .awaitSuspending()
@@ -96,7 +104,7 @@ class VendorRepository(
 
     suspend fun findById(id: UUID): Vendor? {
         val rows = client.preparedQuery(
-            "SELECT id, owner_id, name, instagram_url, email, phone_number, latitude, longitude, country, address, created_at FROM vendors WHERE id = $1"
+            "$selectWithLoyalty WHERE v.id = \$1"
         ).execute(Tuple.of(id)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToVendor(it) }
     }

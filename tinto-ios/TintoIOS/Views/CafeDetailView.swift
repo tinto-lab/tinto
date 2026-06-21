@@ -92,34 +92,36 @@ struct CafeDetailView: View {
                                 .accessibilityLabel("Sign in to write a review")
                         }
 
-                        if authTokenStore.token != nil {
-                            NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
-                                Label("My Loyalty Card", systemImage: "creditcard")
+                        if cafe.hasActiveLoyaltyProgram {
+                            if authTokenStore.token != nil {
+                                NavigationLink(value: ExploreDestination.loyaltyCard(cafe)) {
+                                    Label("My Loyalty Card", systemImage: "creditcard.rewards")
+                                        .font(.subheadline)
+                                        .foregroundStyle(Color.claudeInk)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
+                                        .overlay(alignment: .topTrailing) {
+                                            if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
+                                                Circle()
+                                                    .fill(Color.claudeCrail)
+                                                    .frame(width: 8, height: 8)
+                                                    .offset(x: 4, y: -4)
+                                            }
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                Label("Sign in for loyalty card", systemImage: "creditcard.rewards")
                                     .font(.subheadline)
-                                    .foregroundStyle(Color.claudeInk)
+                                    .foregroundStyle(Color.claudeSubtle.opacity(0.5))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
                                     .clipShape(Capsule())
-                                    .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.4), lineWidth: 1))
-                                    .overlay(alignment: .topTrailing) {
-                                        if loyaltyVM.cards.contains(where: { $0.status == .redeemable }) {
-                                            Circle()
-                                                .fill(Color.claudeCrail)
-                                                .frame(width: 8, height: 8)
-                                                .offset(x: 4, y: -4)
-                                        }
-                                    }
+                                    .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.2), lineWidth: 1))
+                                    .accessibilityLabel("Sign in to view your loyalty card")
                             }
-                            .buttonStyle(.plain)
-                        } else {
-                            Label("Sign in for loyalty card", systemImage: "creditcard")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.claudeSubtle.opacity(0.5))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.claudeSubtle.opacity(0.2), lineWidth: 1))
-                                .accessibilityLabel("Sign in to view your loyalty card")
                         }
                     }
                     .padding(.horizontal)

@@ -15,4 +15,10 @@ data class Vendor(
     val country: String?,
     val address: String?,
     val createdAt: OffsetDateTime,
-)
+    val hasActiveLoyaltyProgram: Boolean,
+) {
+    data class Location(val latitude: Double, val longitude: Double)
+
+    val location: Location?
+        get() = if (latitude != null && longitude != null) Location(latitude, longitude) else null
+}
