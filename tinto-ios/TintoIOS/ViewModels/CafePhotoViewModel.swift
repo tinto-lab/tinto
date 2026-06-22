@@ -2,16 +2,16 @@ import Foundation
 import Observation
 
 @Observable
-class VendorPhotoViewModel {
-    private let vendorId: UUID
-    var photos: [VendorPhoto] = []
+class CafePhotoViewModel {
+    private let cafeId: UUID
+    var photos: [CafePhoto] = []
     var isLoading = false
     var error: String?
 
     private let apiClient: APIClientProtocol
 
-    init(vendorId: UUID, apiClient: APIClientProtocol = APIClient.shared) {
-        self.vendorId = vendorId
+    init(cafeId: UUID, apiClient: APIClientProtocol = APIClient.shared) {
+        self.cafeId = cafeId
         self.apiClient = apiClient
     }
 
@@ -19,9 +19,9 @@ class VendorPhotoViewModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId)/photos")!
+            let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId)/photos")!
             let data = try await apiClient.get(url)
-            photos = try JSONDecoder.api.decode([VendorPhoto].self, from: data)
+            photos = try JSONDecoder.api.decode([CafePhoto].self, from: data)
         } catch {
             self.error = error.localizedDescription
         }
@@ -29,9 +29,9 @@ class VendorPhotoViewModel {
 
     func upload(imageData: Data, mimeType: String) async {
         do {
-            let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId)/photos")!
+            let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId)/photos")!
             let data = try await apiClient.postMultipart(url, fieldName: "photo", data: imageData, mimeType: mimeType, fileName: "photo.jpg")
-            let photo = try JSONDecoder.api.decode(VendorPhoto.self, from: data)
+            let photo = try JSONDecoder.api.decode(CafePhoto.self, from: data)
             photos.append(photo)
         } catch {
             self.error = error.localizedDescription
@@ -40,9 +40,9 @@ class VendorPhotoViewModel {
 
     func replace(photoId: UUID, imageData: Data, mimeType: String) async {
         do {
-            let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId)/photos/\(photoId)")!
+            let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId)/photos/\(photoId)")!
             let data = try await apiClient.patchMultipart(url, fieldName: "photo", data: imageData, mimeType: mimeType, fileName: "photo.jpg")
-            let updated = try JSONDecoder.api.decode(VendorPhoto.self, from: data)
+            let updated = try JSONDecoder.api.decode(CafePhoto.self, from: data)
             if let idx = photos.firstIndex(where: { $0.id == photoId }) {
                 photos[idx] = updated
             }
@@ -53,7 +53,7 @@ class VendorPhotoViewModel {
 
     func delete(photoId: UUID) async {
         do {
-            let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId)/photos/\(photoId)")!
+            let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId)/photos/\(photoId)")!
             _ = try await apiClient.delete(url)
             photos.removeAll { $0.id == photoId }
         } catch {

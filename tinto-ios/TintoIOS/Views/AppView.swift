@@ -57,8 +57,8 @@ struct AppView: View {
         @Bindable var navigationState = navigationState
         return TabView(selection: $navigationState.selectedTab) {
             if authViewModel.activeRole == .business {
-                Tab("Vendors", systemImage: "storefront", value: AppTab.vendorManagement) {
-                    VendorManagementView()
+                Tab("My Cafes", systemImage: "storefront", value: AppTab.cafeManagement) {
+                    CafeManagementView()
                 }
             } else {
                 Tab("Explore", systemImage: "map", value: AppTab.explore) {

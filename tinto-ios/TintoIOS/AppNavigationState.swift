@@ -1,13 +1,13 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-    case explore, scan, qrCode, vendorManagement, profile
+    case explore, scan, qrCode, cafeManagement, profile
 }
 
-enum VendorManagementDestination: Hashable {
-    case vendorDetail(Vendor)
-    case createVendor
-    case cafeDetailOwner(Vendor)
+enum CafeManagementDestination: Hashable {
+    case cafeOwnerDetail(Cafe)
+    case createCafe
+    case cafeDetailOwner(Cafe)
 }
 
 enum ExploreDestination: Hashable {
@@ -22,5 +22,5 @@ enum ExploreDestination: Hashable {
 class AppNavigationState {
     var selectedTab: AppTab = .explore
     var explorePath: [ExploreDestination] = []
-    var vendorManagementPath: [VendorManagementDestination] = []
+    var cafeManagementPath: [CafeManagementDestination] = []
 }

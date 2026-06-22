@@ -12,12 +12,12 @@ class QRCodeViewModel {
         self.apiClient = apiClient
     }
 
-    var vendors: [Vendor] = []
-    var selectedVendor: Vendor? {
+    var cafes: [Cafe] = []
+    var selectedCafe: Cafe? {
         didSet {
-            guard let vendor = selectedVendor else { return }
+            guard let cafe = selectedCafe else { return }
             refreshTimer?.invalidate()
-            Task { await fetchQRToken(for: vendor) }
+            Task { await fetchQRToken(for: cafe) }
         }
     }
     var qrImage: UIImage?
@@ -25,40 +25,40 @@ class QRCodeViewModel {
 
     private var refreshTimer: Timer?
 
-    func loadVendors() async {
+    func loadCafes() async {
         error = nil
         guard let url = URL(string: "\(Config.baseURL)/vendors/mine") else { return }
         do {
             let data = try await apiClient.get(url)
-            vendors = try JSONDecoder().decode([Vendor].self, from: data)
-            if selectedVendor == nil { selectedVendor = vendors.first }
+            cafes = try JSONDecoder().decode([Cafe].self, from: data)
+            if selectedCafe == nil { selectedCafe = cafes.first }
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    func fetchQRToken(for vendor: Vendor) async {
+    func fetchQRToken(for cafe: Cafe) async {
         error = nil
-        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendor.id)/qr-token") else { return }
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafe.id)/qr-token") else { return }
         do {
             let data = try await apiClient.get(url)
             let response = try JSONDecoder().decode(QRTokenResponse.self, from: data)
             qrImage = makeQRImage(from: response.token)
-            scheduleRefresh(for: vendor)
+            scheduleRefresh(for: cafe)
         } catch {
             self.error = error.localizedDescription
         }
     }
 
     func refresh() async {
-        guard let vendor = selectedVendor else { return }
-        await fetchQRToken(for: vendor)
+        guard let cafe = selectedCafe else { return }
+        await fetchQRToken(for: cafe)
     }
 
-    private func scheduleRefresh(for vendor: Vendor) {
+    private func scheduleRefresh(for cafe: Cafe) {
         refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 9 * 60, repeats: false) { [weak self] _ in
-            Task { @MainActor [weak self] in await self?.fetchQRToken(for: vendor) }
+            Task { @MainActor [weak self] in await self?.fetchQRToken(for: cafe) }
         }
     }
 

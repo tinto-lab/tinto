@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct WriteReviewView: View {
-    let vendorId: UUID
-    let vendorName: String
+    let cafeId: UUID
+    let cafeName: String
     @Bindable var viewModel: ReviewViewModel
     @Environment(\.dismiss) private var dismiss
     @Environment(AuthTokenStore.self) private var authTokenStore
@@ -14,7 +14,7 @@ struct WriteReviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("How was \(vendorName)?")
+            Text("How was \(cafeName)?")
                 .font(.title2)
                 .bold()
                 .padding(.horizontal)
@@ -60,7 +60,7 @@ struct WriteReviewView: View {
             Button {
                 Task {
                     let success = await viewModel.submitReview(
-                        vendorId: vendorId,
+                        cafeId: cafeId,
                         rating: selectedRating,
                         comment: comment.isEmpty ? nil : comment
                     )
@@ -93,8 +93,8 @@ struct WriteReviewView: View {
 
 #Preview("Empty") {
     WriteReviewView(
-        vendorId: UUID(),
-        vendorName: "The Daily Grind",
+        cafeId: UUID(),
+        cafeName: "The Daily Grind",
         viewModel: ReviewViewModel()
     )
     .environment(AuthTokenStore.shared)
@@ -103,8 +103,8 @@ struct WriteReviewView: View {
 #Preview("Rating selected") {
     @Previewable @State var vm = ReviewViewModel()
     WriteReviewView(
-        vendorId: UUID(),
-        vendorName: "The Daily Grind",
+        cafeId: UUID(),
+        cafeName: "The Daily Grind",
         viewModel: vm
     )
     .environment(AuthTokenStore.shared)

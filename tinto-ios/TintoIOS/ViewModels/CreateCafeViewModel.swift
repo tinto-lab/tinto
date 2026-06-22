@@ -2,11 +2,9 @@ import Observation
 import Foundation
 import CoreLocation
 
-enum LocationStatus { case idle, requesting, granted, denied }
-
 @Observable
 @MainActor
-class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
+class CreateCafeViewModel: NSObject, CLLocationManagerDelegate {
     var name = ""
     var address = ""
     var country = ""
@@ -32,19 +30,19 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         locationManager.delegate = self
     }
 
-    init(existingVendor: Vendor, apiClient: APIClientProtocol = APIClient.shared) {
+    init(existingCafe: Cafe, apiClient: APIClientProtocol = APIClient.shared) {
         self.apiClient = apiClient
         super.init()
         locationManager.delegate = self
-        name = existingVendor.name
-        address = existingVendor.address ?? ""
-        country = existingVendor.country ?? ""
-        email = existingVendor.email ?? ""
-        phoneNumber = existingVendor.phoneNumber ?? ""
-        instagramUrl = existingVendor.instagramUrl ?? ""
-        if let lat = existingVendor.latitude, let lon = existingVendor.longitude {
-            latitude = lat
-            longitude = lon
+        name = existingCafe.name
+        address = existingCafe.address ?? ""
+        country = existingCafe.country ?? ""
+        email = existingCafe.email ?? ""
+        phoneNumber = existingCafe.phoneNumber ?? ""
+        instagramUrl = existingCafe.instagramURL ?? ""
+        if let location = existingCafe.location {
+            latitude = location.latitude
+            longitude = location.longitude
             locationStatus = .granted
         }
     }
@@ -83,7 +81,7 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         Task { @MainActor [weak self] in self?.locationStatus = .denied }
     }
 
-    func updateVendor(id: UUID) async -> Vendor? {
+    func updateCafe(id: UUID) async -> Cafe? {
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(id)") else { return nil }
         struct Body: Encodable {
             let name: String
@@ -111,14 +109,14 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         defer { isSaving = false }
         do {
             let data = try await apiClient.patch(url, json: json)
-            return try JSONDecoder().decode(Vendor.self, from: data)
+            return try JSONDecoder().decode(Cafe.self, from: data)
         } catch {
             self.error = error.localizedDescription
             return nil
         }
     }
 
-    func createVendor() async -> Vendor? {
+    func createCafe() async -> Cafe? {
         guard let url = URL(string: "\(Config.baseURL)/vendors") else { return nil }
         struct Body: Encodable {
             let name: String
@@ -146,7 +144,7 @@ class CreateVendorViewModel: NSObject, CLLocationManagerDelegate {
         defer { isSaving = false }
         do {
             let data = try await apiClient.post(url, json: json)
-            return try JSONDecoder().decode(Vendor.self, from: data)
+            return try JSONDecoder().decode(Cafe.self, from: data)
         } catch {
             self.error = error.localizedDescription
             return nil

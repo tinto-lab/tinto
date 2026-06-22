@@ -49,7 +49,7 @@ struct ReviewsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .background(Color.claudeBackground.ignoresSafeArea())
             .task {
-                await viewModel.fetchReviews(vendorId: cafe.id)
+                await viewModel.fetchReviews(cafeId: cafe.id)
             }
     }
 }

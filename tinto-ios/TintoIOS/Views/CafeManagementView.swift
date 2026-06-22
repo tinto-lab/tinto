@@ -1,16 +1,16 @@
 import SwiftUI
 
-struct VendorManagementView: View {
+struct CafeManagementView: View {
     @Environment(AppNavigationState.self) private var navigationState
-    @State private var viewModel: VendorManagementViewModel
+    @State private var viewModel: CafeManagementViewModel
 
     init(apiClient: APIClientProtocol = APIClient.shared) {
-        self._viewModel = State(initialValue: VendorManagementViewModel(apiClient: apiClient))
+        self._viewModel = State(initialValue: CafeManagementViewModel(apiClient: apiClient))
     }
 
     var body: some View {
         @Bindable var navigationState = navigationState
-        NavigationStack(path: $navigationState.vendorManagementPath) {
+        NavigationStack(path: $navigationState.cafeManagementPath) {
             Group {
                 if viewModel.isLoading {
                     ProgressView()
@@ -25,19 +25,19 @@ struct VendorManagementView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(Color.claudeCrail)
                     }
-                } else if viewModel.vendors.isEmpty {
+                } else if viewModel.cafes.isEmpty {
                     VStack(spacing: 16) {
                         Spacer()
                         Image(systemName: "storefront")
                             .font(.system(size: 48))
                             .foregroundStyle(Color.claudeSubtle)
-                        Text("No Vendors")
+                        Text("No Cafes")
                             .font(.title2).bold()
                             .foregroundStyle(Color.claudeInk)
                         Text("You have no registered venues yet.")
                             .foregroundStyle(Color.claudeSubtle)
                         Button("Register Your First Venue") {
-                            navigationState.vendorManagementPath.append(.createVendor)
+                            navigationState.cafeManagementPath.append(.createCafe)
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(Color.claudeInk)
@@ -45,9 +45,9 @@ struct VendorManagementView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(viewModel.vendors) { vendor in
-                        NavigationLink(value: VendorManagementDestination.vendorDetail(vendor)) {
-                            Text(vendor.name)
+                    List(viewModel.cafes) { cafe in
+                        NavigationLink(value: CafeManagementDestination.cafeOwnerDetail(cafe)) {
+                            Text(cafe.name)
                                 .foregroundStyle(Color.claudeInk)
                         }
                     }
@@ -60,29 +60,29 @@ struct VendorManagementView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
-                        navigationState.vendorManagementPath.append(.createVendor)
+                        navigationState.cafeManagementPath.append(.createCafe)
                     } label: {
                         Image(systemName: "plus")
                             .foregroundStyle(Color.claudeInk)
                     }
                 }
             }
-            .navigationDestination(for: VendorManagementDestination.self) { destination in
+            .navigationDestination(for: CafeManagementDestination.self) { destination in
                 switch destination {
-                case .vendorDetail(let vendor):
-                    VendorDetailView(vendor: vendor)
-                case .createVendor:
-                    CreateVendorView { vendor in
-                        navigationState.vendorManagementPath = [.vendorDetail(vendor)]
+                case .cafeOwnerDetail(let cafe):
+                    CafeOwnerDetailView(cafe: cafe)
+                case .createCafe:
+                    CreateCafeView { cafe in
+                        navigationState.cafeManagementPath = [.cafeOwnerDetail(cafe)]
                         Task { await viewModel.load() }
                     }
-                case .cafeDetailOwner(let vendor):
+                case .cafeDetailOwner(let cafe):
                     CafeDetailView(
-                        cafe: vendor.toCafe(),
+                        cafe: cafe,
                         loyaltyVM: LoyaltyCardViewModel(),
                         reviewVM: ReviewViewModel(),
                         isOwner: true,
-                        onVendorSaved: { _ in
+                        onCafeSaved: { _ in
                             Task { await viewModel.load() }
                         }
                     )
@@ -95,9 +95,9 @@ struct VendorManagementView: View {
 
 #Preview("Loaded") {
     let mockAPI = MockAPIClient(getStub: { url in
-        try JSONEncoder.api.encode([PreviewMocks.sampleVendor])
+        try JSONEncoder.api.encode([PreviewMocks.sampleCafe])
     })
-    VendorManagementView(apiClient: mockAPI)
+    CafeManagementView(apiClient: mockAPI)
         .environment(AppNavigationState())
 }
 
@@ -105,7 +105,7 @@ struct VendorManagementView: View {
     let mockAPI = MockAPIClient(getStub: { _ in
         throw URLError(.notConnectedToInternet)
     })
-    VendorManagementView(apiClient: mockAPI)
+    CafeManagementView(apiClient: mockAPI)
         .environment(AppNavigationState())
 }
 
@@ -113,7 +113,7 @@ struct VendorManagementView: View {
     let mockAPI = MockAPIClient(getStub: { _ in
         throw URLError(.notConnectedToInternet)
     })
-    VendorManagementView(apiClient: mockAPI)
+    CafeManagementView(apiClient: mockAPI)
         .environment(AppNavigationState())
         .preferredColorScheme(.dark)
 }

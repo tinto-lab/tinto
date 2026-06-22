@@ -3,8 +3,8 @@ import Foundation
 
 @Observable
 @MainActor
-class VendorDetailViewModel {
-    var vendor: Vendor
+class CafeOwnerViewModel {
+    var cafe: Cafe
 
     var programs: [LoyaltyProgram] = []
     var statsMap: [UUID: ProgramStats] = [:]
@@ -16,18 +16,18 @@ class VendorDetailViewModel {
 
     private let apiClient: APIClientProtocol
 
-    init(vendor: Vendor, apiClient: APIClientProtocol = APIClient.shared) {
-        self.vendor = vendor
+    init(cafe: Cafe, apiClient: APIClientProtocol = APIClient.shared) {
+        self.cafe = cafe
         self.apiClient = apiClient
     }
 
-    func reloadVendor() async {
-        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendor.id)") else { return }
+    func reloadCafe() async {
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafe.id)") else { return }
         do {
             let data = try await apiClient.get(url)
-            vendor = try JSONDecoder.api.decode(Vendor.self, from: data)
+            cafe = try JSONDecoder().decode(Cafe.self, from: data)
         } catch {
-            // non-fatal — stale vendor info is acceptable
+            // non-fatal — stale cafe info is acceptable
         }
     }
 
@@ -41,8 +41,15 @@ class VendorDetailViewModel {
 
     func createProgram(goalCount: Int) async {
         guard let url = URL(string: "\(Config.baseURL)/loyalty/programs") else { return }
-        struct Body: Encodable { let vendorId: String; let goalCount: Int }
-        guard let json = try? JSONEncoder().encode(Body(vendorId: vendor.id.uuidString, goalCount: goalCount)) else { return }
+        struct Body: Encodable {
+            let cafeId: String
+            let goalCount: Int
+            enum CodingKeys: String, CodingKey {
+                case cafeId = "vendorId"
+                case goalCount
+            }
+        }
+        guard let json = try? JSONEncoder().encode(Body(cafeId: cafe.id.uuidString, goalCount: goalCount)) else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
@@ -74,7 +81,7 @@ class VendorDetailViewModel {
     }
 
     private func fetchPrograms() async {
-        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(vendor.id)/all") else { return }
+        guard let url = URL(string: "\(Config.baseURL)/loyalty/programs/\(cafe.id)/all") else { return }
         do {
             let data = try await apiClient.get(url)
             programs = try JSONDecoder.api.decode([LoyaltyProgram].self, from: data)

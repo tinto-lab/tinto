@@ -135,25 +135,11 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
 // MARK: - Preview Mock Data Generators
 
 struct PreviewMocks {
-    nonisolated static let sampleVendorId = UUID(uuidString: "e751280d-83b3-469b-986c-0d3a776c5f73")!
-    
-    nonisolated static var sampleVendor: Vendor {
-        Vendor(
-            id: sampleVendorId,
-            name: "The Daily Grind",
-            address: "123 Main Street, Downtown",
-            country: "United States",
-            email: "hello@dailygrind.com",
-            phoneNumber: "+1 234 567 8900",
-            instagramUrl: "https://instagram.com/dailygrind",
-            latitude: 37.7749,
-            longitude: -122.4194
-        )
-    }
-    
+    nonisolated static let sampleCafeId = UUID(uuidString: "e751280d-83b3-469b-986c-0d3a776c5f73")!
+
     nonisolated static var sampleCafe: Cafe {
         Cafe(
-            id: sampleVendorId,
+            id: sampleCafeId,
             name: "The Daily Grind",
             address: "123 Main Street, Downtown",
             country: "United States",
@@ -164,12 +150,12 @@ struct PreviewMocks {
             hasActiveLoyaltyProgram: true
         )
     }
-    
+
     nonisolated static var sampleCards: [LoyaltyCard] {
         [
             LoyaltyCard(
                 id: UUID(),
-                vendorId: sampleVendorId,
+                cafeId: sampleCafeId,
                 programId: UUID(),
                 goalCount: 5,
                 stampCount: 3,
@@ -178,12 +164,12 @@ struct PreviewMocks {
             )
         ]
     }
-    
+
     nonisolated static var sampleReviews: [Review] {
         [
             Review(
                 id: UUID(),
-                vendorId: sampleVendorId,
+                cafeId: sampleCafeId,
                 customerId: UUID(),
                 reviewerName: "Alice Smith",
                 rating: 5,
@@ -192,7 +178,7 @@ struct PreviewMocks {
             ),
             Review(
                 id: UUID(),
-                vendorId: sampleVendorId,
+                cafeId: sampleCafeId,
                 customerId: UUID(),
                 reviewerName: "Bob Jones",
                 rating: 4,
@@ -201,16 +187,16 @@ struct PreviewMocks {
             )
         ]
     }
-    
+
     nonisolated static var sampleReviewSummary: ReviewSummary {
         ReviewSummary(averageRating: 4.5, totalCount: 2)
     }
-    
-    nonisolated static var samplePhotos: [VendorPhoto] {
+
+    nonisolated static var samplePhotos: [CafePhoto] {
         [
-            VendorPhoto(
+            CafePhoto(
                 id: UUID(),
-                vendorId: sampleVendorId,
+                cafeId: sampleCafeId,
                 url: "https://example.com/photo1.jpg",
                 contentType: "image/jpeg",
                 fileSize: 1024,
@@ -218,12 +204,12 @@ struct PreviewMocks {
             )
         ]
     }
-    
+
     nonisolated static var samplePrograms: [LoyaltyProgram] {
         [
             LoyaltyProgram(
                 id: UUID(),
-                vendorId: sampleVendorId,
+                cafeId: sampleCafeId,
                 goalCount: 5,
                 active: true,
                 createdAt: Calendar.current.date(byAdding: .month, value: -2, to: .now)!

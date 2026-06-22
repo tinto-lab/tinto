@@ -1,12 +1,12 @@
 import SwiftUI
 
-struct VendorDetailView: View {
-    @State private var viewModel: VendorDetailViewModel
+struct CafeOwnerDetailView: View {
+    @State private var viewModel: CafeOwnerViewModel
     @State private var showCreateSheet = false
     @State private var goalCountInput = 5
 
-    init(vendor: Vendor, apiClient: APIClientProtocol = APIClient.shared) {
-        self._viewModel = State(initialValue: VendorDetailViewModel(vendor: vendor, apiClient: apiClient))
+    init(cafe: Cafe, apiClient: APIClientProtocol = APIClient.shared) {
+        self._viewModel = State(initialValue: CafeOwnerViewModel(cafe: cafe, apiClient: apiClient))
     }
 
     var body: some View {
@@ -18,13 +18,13 @@ struct VendorDetailView: View {
                             .font(.subheadline).fontWeight(.semibold)
                             .foregroundStyle(Color.claudeSubtle)
                         Spacer()
-                        NavigationLink(value: VendorManagementDestination.cafeDetailOwner(viewModel.vendor)) {
+                        NavigationLink(value: CafeManagementDestination.cafeDetailOwner(viewModel.cafe)) {
                             Image(systemName: "pencil")
                                 .foregroundStyle(Color.claudeInk)
                         }
                     }
                     .padding(.horizontal, 4)
-                    VendorInfoCard(vendor: viewModel.vendor)
+                    CafeInfoCard(cafe: viewModel.cafe)
                 }
 
                 VStack(spacing: 12) {
@@ -38,12 +38,12 @@ struct VendorDetailView: View {
             .padding(20)
         }
         .background(Color.claudeBackground.ignoresSafeArea())
-        .navigationTitle(viewModel.vendor.name)
+        .navigationTitle(viewModel.cafe.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await viewModel.load() }
-        .onAppear { Task { await viewModel.reloadVendor() } }
+        .onAppear { Task { await viewModel.reloadCafe() } }
         .sheet(isPresented: $showCreateSheet) {
-            VendorProgramSheet(goalCount: $goalCountInput) {
+            CafeProgramSheet(goalCount: $goalCountInput) {
                 Task {
                     await viewModel.createProgram(goalCount: goalCountInput)
                     showCreateSheet = false
@@ -121,13 +121,13 @@ struct VendorDetailView: View {
     }
 }
 
-private struct VendorInfoCard: View {
-    let vendor: Vendor
+private struct CafeInfoCard: View {
+    let cafe: Cafe
 
     private var hasAnyDetail: Bool {
-        vendor.address != nil || vendor.country != nil ||
-        vendor.email != nil || vendor.phoneNumber != nil ||
-        vendor.instagramUrl != nil
+        !(cafe.address?.isEmpty ?? true) || !(cafe.country?.isEmpty ?? true) ||
+        cafe.email != nil || cafe.phoneNumber != nil ||
+        cafe.instagramURL != nil
     }
 
     var body: some View {
@@ -138,18 +138,18 @@ private struct VendorInfoCard: View {
                     .foregroundStyle(Color.claudeSubtle)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                if let address = vendor.address {
-                    infoRow(icon: "mappin", value: vendor.country.map { "\(address), \($0)" } ?? address)
-                } else if let country = vendor.country {
+                if let address = cafe.address, !address.isEmpty {
+                    infoRow(icon: "mappin", value: cafe.country.map { "\(address), \($0)" } ?? address)
+                } else if let country = cafe.country, !country.isEmpty {
                     infoRow(icon: "mappin", value: country)
                 }
-                if let email = vendor.email {
+                if let email = cafe.email {
                     infoRow(icon: "envelope", value: email)
                 }
-                if let phone = vendor.phoneNumber {
+                if let phone = cafe.phoneNumber {
                     infoRow(icon: "phone", value: phone)
                 }
-                if let instagram = vendor.instagramUrl {
+                if let instagram = cafe.instagramURL {
                     infoRow(icon: "camera", value: instagram)
                 }
             }
@@ -288,7 +288,7 @@ private struct ProgramRow: View {
     }
 }
 
-private struct VendorProgramSheet: View {
+private struct CafeProgramSheet: View {
     @Binding var goalCount: Int
     let onSave: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -324,11 +324,11 @@ private struct VendorProgramSheet: View {
         return Data()
     })
     NavigationStack {
-        VendorDetailView(vendor: PreviewMocks.sampleVendor, apiClient: mockAPI)
+        CafeOwnerDetailView(cafe: PreviewMocks.sampleCafe, apiClient: mockAPI)
     }
 }
 
-#Preview ("Dark") {
+#Preview("Dark") {
     let mockAPI = MockAPIClient(getStub: { url in
         if url.absoluteString.contains("/all") {
             return try JSONEncoder.api.encode(PreviewMocks.samplePrograms)
@@ -338,6 +338,6 @@ private struct VendorProgramSheet: View {
         return Data()
     })
     NavigationStack {
-        VendorDetailView(vendor: PreviewMocks.sampleVendor, apiClient: mockAPI)
+        CafeOwnerDetailView(cafe: PreviewMocks.sampleCafe, apiClient: mockAPI)
     }.preferredColorScheme(.dark)
 }

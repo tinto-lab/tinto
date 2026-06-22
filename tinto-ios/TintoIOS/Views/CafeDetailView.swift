@@ -7,11 +7,11 @@ struct CafeDetailView: View {
     let loyaltyVM: LoyaltyCardViewModel
     let reviewVM: ReviewViewModel
     let isOwner: Bool
-    var onVendorSaved: ((Vendor) -> Void)? = nil
+    var onCafeSaved: ((Cafe) -> Void)? = nil
 
     @State private var celebrationActive = false
     @State private var confettiID = UUID()
-    @State private var photoVM: VendorPhotoViewModel
+    @State private var photoVM: CafePhotoViewModel
     @Environment(AuthTokenStore.self) private var authTokenStore
 
     // Edit mode state
@@ -27,22 +27,22 @@ struct CafeDetailView: View {
     private let apiClient: APIClientProtocol
 
     private var hasChanges: Bool {
-        editAddress != (cafe.address) ||
+        editAddress != (cafe.address ?? "") ||
         editEmail != (cafe.email ?? "") ||
         editPhone != (cafe.phoneNumber ?? "") ||
         editInstagram != (cafe.instagramURL ?? "")
     }
 
-    init(cafe: Cafe, showCelebration: Bool = false, loyaltyVM: LoyaltyCardViewModel, reviewVM: ReviewViewModel, isOwner: Bool = false, onVendorSaved: ((Vendor) -> Void)? = nil, apiClient: APIClientProtocol = APIClient.shared) {
+    init(cafe: Cafe, showCelebration: Bool = false, loyaltyVM: LoyaltyCardViewModel, reviewVM: ReviewViewModel, isOwner: Bool = false, onCafeSaved: ((Cafe) -> Void)? = nil, apiClient: APIClientProtocol = APIClient.shared) {
         self._cafe = State(initialValue: cafe)
         self.showCelebration = showCelebration
         self.loyaltyVM = loyaltyVM
         self.reviewVM = reviewVM
         self.isOwner = isOwner
-        self.onVendorSaved = onVendorSaved
+        self.onCafeSaved = onCafeSaved
         self.apiClient = apiClient
-        self._photoVM = State(initialValue: VendorPhotoViewModel(vendorId: cafe.id, apiClient: apiClient))
-        self._editAddress = State(initialValue: cafe.address)
+        self._photoVM = State(initialValue: CafePhotoViewModel(cafeId: cafe.id, apiClient: apiClient))
+        self._editAddress = State(initialValue: cafe.address ?? "")
         self._editEmail = State(initialValue: cafe.email ?? "")
         self._editPhone = State(initialValue: cafe.phoneNumber ?? "")
         self._editInstagram = State(initialValue: cafe.instagramURL ?? "")
@@ -216,12 +216,12 @@ struct CafeDetailView: View {
             }
         }
         .task(id: cafe.id) {
-            await loyaltyVM.load(vendorId: cafe.id, statuses: ["active", "redeemable"])
-            await reviewVM.fetchSummary(vendorId: cafe.id)
+            await loyaltyVM.load(cafeId: cafe.id, statuses: ["active", "redeemable"])
+            await reviewVM.fetchSummary(cafeId: cafe.id)
             await photoVM.load()
         }
         .onChange(of: showCelebration) { _, newValue in
-            if newValue { Task { await loyaltyVM.load(vendorId: cafe.id, statuses: ["active", "redeemable"]) } }
+            if newValue { Task { await loyaltyVM.load(cafeId: cafe.id, statuses: ["active", "redeemable"]) } }
         }
         .overlay(alignment: .top) {
             if celebrationActive {
@@ -323,7 +323,7 @@ struct CafeDetailView: View {
     }
 
     private func resetEditFields() {
-        editAddress = cafe.address
+        editAddress = cafe.address ?? ""
         editEmail = cafe.email ?? ""
         editPhone = cafe.phoneNumber ?? ""
         editInstagram = cafe.instagramURL ?? ""
@@ -344,7 +344,7 @@ struct CafeDetailView: View {
         let body = Body(
             name: cafe.name,
             address: editAddress.isEmpty ? nil : editAddress,
-            country: cafe.country.isEmpty ? nil : cafe.country,
+            country: cafe.country?.isEmpty == false ? cafe.country : nil,
             email: editEmail.isEmpty ? nil : editEmail,
             phoneNumber: editPhone.isEmpty ? nil : editPhone,
             instagramUrl: editInstagram.isEmpty ? nil : editInstagram,
@@ -356,15 +356,15 @@ struct CafeDetailView: View {
         defer { isSaving = false }
         do {
             let data = try await apiClient.patch(url, json: json)
-            let updatedVendor = try JSONDecoder().decode(Vendor.self, from: data)
-            cafe = updatedVendor.toCafe()
+            let updatedCafe = try JSONDecoder().decode(Cafe.self, from: data)
+            cafe = updatedCafe
             isEditing = false
             showToast = true
             Task {
                 try? await Task.sleep(for: .seconds(2))
                 showToast = false
             }
-            onVendorSaved?(updatedVendor)
+            onCafeSaved?(updatedCafe)
         } catch {
             saveError = error.localizedDescription
         }
@@ -505,7 +505,7 @@ struct InfoRow: View {
             return Data()
         },
         patchStub: { url, _ in
-            try JSONEncoder.api.encode(PreviewMocks.sampleVendor)
+            try JSONEncoder.api.encode(PreviewMocks.sampleCafe)
         }
     )
     NavigationStack {

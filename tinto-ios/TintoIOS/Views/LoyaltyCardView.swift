@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LoyaltyCardView: View {
-    let vendorId: UUID
+    let cafeId: UUID
     let cafeName: String
     @Bindable var viewModel: LoyaltyCardViewModel
     @Environment(AuthTokenStore.self) private var authTokenStore
@@ -34,7 +34,7 @@ struct LoyaltyCardView: View {
                 } else {
                     ForEach(redeemableCards) { card in
                         LoyaltyCardTile(card: card, cafeName: cafeName) {
-                            await viewModel.redeem(cardId: card.id, vendorId: vendorId)
+                            await viewModel.redeem(cardId: card.id, cafeId: cafeId)
                         }
                         .padding(.horizontal)
                     }
@@ -65,7 +65,7 @@ struct LoyaltyCardView: View {
         .background(Color.claudeBackground.ignoresSafeArea())
         .task {
             guard isSignedIn else { return }
-            await viewModel.load(vendorId: vendorId)
+            await viewModel.load(cafeId: cafeId)
         }
     }
 }
@@ -280,10 +280,10 @@ private func makeVM(_ cards: [LoyaltyCard]) -> LoyaltyCardViewModel {
     return vm
 }
 
-private let sampleVendorId = UUID()
+private let sampleCafeId = UUID()
 
 private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .active) -> LoyaltyCard {
-    LoyaltyCard(id: UUID(), vendorId: sampleVendorId, programId: UUID(),
+    LoyaltyCard(id: UUID(), cafeId: sampleCafeId, programId: UUID(),
                 goalCount: goal, stampCount: stamps, status: status,
                 programStartedAt: Calendar.current.date(byAdding: .month, value: -3, to: .now)!)
 }
@@ -295,21 +295,21 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
 
 #Preview("In Progress") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 3)]))
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 3)]))
     }
     .environment(previewAuth())
 }
 
 #Preview("Reward Ready") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 5, status: .redeemable)]))
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 5, status: .redeemable)]))
     }
     .environment(previewAuth())
 }
 
 #Preview("Active + Redeemable") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([
             card(stamps: 2),
             card(stamps: 5, status: .redeemable),
         ]))
@@ -319,7 +319,7 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
 
 #Preview("Two Redeemable") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([
             card(stamps: 5, status: .redeemable),
             card(stamps: 5, status: .redeemable),
         ]))
@@ -329,21 +329,21 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
 
 #Preview("Empty") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([]))
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([]))
     }
     .environment(previewAuth())
 }
 
 #Preview("Redeemed") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 5, status: .redeemed)]))
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([card(stamps: 5, status: .redeemed)]))
     }
     .environment(previewAuth())
 }
 
 #Preview("Active + Redeemed") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([
             card(stamps: 2),
             card(stamps: 5, status: .redeemed),
         ]))
@@ -353,7 +353,7 @@ private func card(stamps: Int, goal: Int = 5, status: LoyaltyCard.Status = .acti
 
 #Preview("Signed Out") {
     NavigationStack {
-        LoyaltyCardView(vendorId: sampleVendorId, cafeName: "The Daily Grind", viewModel: makeVM([]))
+        LoyaltyCardView(cafeId: sampleCafeId, cafeName: "The Daily Grind", viewModel: makeVM([]))
     }
     .environment(previewAuth(signedIn: false))
 }

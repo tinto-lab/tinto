@@ -1,18 +1,18 @@
 import SwiftUI
 
-struct CreateVendorView: View {
-    let existingVendor: Vendor?
-    let onSaved: (Vendor) -> Void
-    @State private var viewModel: CreateVendorViewModel
+struct CreateCafeView: View {
+    let existingCafe: Cafe?
+    let onSaved: (Cafe) -> Void
+    @State private var viewModel: CreateCafeViewModel
     @State private var showNameError = false
 
-    init(existingVendor: Vendor? = nil, apiClient: APIClientProtocol = APIClient.shared, onSaved: @escaping (Vendor) -> Void) {
-        self.existingVendor = existingVendor
+    init(existingCafe: Cafe? = nil, apiClient: APIClientProtocol = APIClient.shared, onSaved: @escaping (Cafe) -> Void) {
+        self.existingCafe = existingCafe
         self.onSaved = onSaved
-        if let existing = existingVendor {
-            self._viewModel = State(initialValue: CreateVendorViewModel(existingVendor: existing, apiClient: apiClient))
+        if let existing = existingCafe {
+            self._viewModel = State(initialValue: CreateCafeViewModel(existingCafe: existing, apiClient: apiClient))
         } else {
-            self._viewModel = State(initialValue: CreateVendorViewModel(apiClient: apiClient))
+            self._viewModel = State(initialValue: CreateCafeViewModel(apiClient: apiClient))
         }
     }
 
@@ -57,7 +57,7 @@ struct CreateVendorView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.claudeBackground.ignoresSafeArea())
-        .navigationTitle(existingVendor == nil ? "New Venue" : "Edit Venue")
+        .navigationTitle(existingCafe == nil ? "New Venue" : "Edit Venue")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -67,13 +67,13 @@ struct CreateVendorView: View {
                         return
                     }
                     Task {
-                        let vendor: Vendor?
-                        if let existing = existingVendor {
-                            vendor = await viewModel.updateVendor(id: existing.id)
+                        let cafe: Cafe?
+                        if let existing = existingCafe {
+                            cafe = await viewModel.updateCafe(id: existing.id)
                         } else {
-                            vendor = await viewModel.createVendor()
+                            cafe = await viewModel.createCafe()
                         }
-                        if let vendor { onSaved(vendor) }
+                        if let cafe { onSaved(cafe) }
                     }
                 }
                 .bold()
@@ -134,13 +134,13 @@ struct CreateVendorView: View {
 #Preview("Create Venue") {
     let mockAPI = MockAPIClient()
     NavigationStack {
-        CreateVendorView(apiClient: mockAPI) { _ in }
+        CreateCafeView(apiClient: mockAPI) { _ in }
     }
 }
 
 #Preview("Edit Venue") {
     let mockAPI = MockAPIClient()
     NavigationStack {
-        CreateVendorView(existingVendor: PreviewMocks.sampleVendor, apiClient: mockAPI) { _ in }
+        CreateCafeView(existingCafe: PreviewMocks.sampleCafe, apiClient: mockAPI) { _ in }
     }
 }

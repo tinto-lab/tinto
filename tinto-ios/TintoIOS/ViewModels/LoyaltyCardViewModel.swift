@@ -14,12 +14,12 @@ class LoyaltyCardViewModel {
     var isLoading = false
     var error: String?
 
-    func load(vendorId: UUID, statuses: [String]? = nil) async {
+    func load(cafeId: UUID, statuses: [String]? = nil) async {
         isLoading = true
         error = nil
         defer { isLoading = false }
         var components = URLComponents(string: "\(Config.baseURL)/loyalty/cards/mine")
-        var queryItems = [URLQueryItem(name: "vendorId", value: vendorId.uuidString)]
+        var queryItems = [URLQueryItem(name: "vendorId", value: cafeId.uuidString)]
         statuses?.forEach { queryItems.append(URLQueryItem(name: "status", value: $0)) }
         components?.queryItems = queryItems
         guard let url = components?.url else { return }
@@ -31,11 +31,11 @@ class LoyaltyCardViewModel {
         }
     }
 
-    func redeem(cardId: UUID, vendorId: UUID) async {
+    func redeem(cardId: UUID, cafeId: UUID) async {
         guard let url = URL(string: "\(Config.baseURL)/loyalty/cards/\(cardId.uuidString)/redeem") else { return }
         do {
             _ = try await apiClient.post(url)
-            await load(vendorId: vendorId)
+            await load(cafeId: cafeId)
         } catch {
             self.error = error.localizedDescription
         }

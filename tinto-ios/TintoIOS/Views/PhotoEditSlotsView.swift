@@ -3,7 +3,7 @@ import PhotosUI
 import UIKit
 
 struct PhotoEditSlotsView: View {
-    var vm: VendorPhotoViewModel
+    var vm: CafePhotoViewModel
 
     @State private var pendingReplaceId: UUID? = nil
     @State private var showSourceDialog = false
@@ -55,7 +55,7 @@ struct PhotoEditSlotsView: View {
     }
 
     @ViewBuilder
-    private func filledSlot(photo: VendorPhoto) -> some View {
+    private func filledSlot(photo: CafePhoto) -> some View {
         ZStack(alignment: .topTrailing) {
             Color.claudeSand
                 .overlay {

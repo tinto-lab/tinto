@@ -10,8 +10,8 @@ import Foundation
 struct Cafe: Identifiable, Codable, Hashable {
     let id: UUID
     let name: String
-    let address: String
-    let country: String
+    let address: String?
+    let country: String?
     let instagramURL: String?
     let email: String?
     let phoneNumber: String?

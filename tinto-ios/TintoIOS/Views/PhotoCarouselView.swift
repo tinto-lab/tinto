@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PhotoCarouselView: View {
-    let photos: [VendorPhoto]
+    let photos: [CafePhoto]
 
     var body: some View {
         if !photos.isEmpty {

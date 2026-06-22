@@ -16,8 +16,8 @@ class ReviewViewModel {
     var isSubmitting = false
     var error: String?
 
-    func fetchSummary(vendorId: UUID) async {
-        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews/summary") else { return }
+    func fetchSummary(cafeId: UUID) async {
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId.uuidString)/reviews/summary") else { return }
         do {
             let data = try await apiClient.get(url)
             summary = try JSONDecoder.api.decode(ReviewSummary.self, from: data)
@@ -26,11 +26,11 @@ class ReviewViewModel {
         }
     }
 
-    func fetchReviews(vendorId: UUID) async {
+    func fetchReviews(cafeId: UUID) async {
         isLoading = true
         error = nil
         defer { isLoading = false }
-        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews") else { return }
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId.uuidString)/reviews") else { return }
         do {
             let data = try await apiClient.get(url)
             reviews = try JSONDecoder.api.decode([Review].self, from: data)
@@ -39,16 +39,16 @@ class ReviewViewModel {
         }
     }
 
-    func submitReview(vendorId: UUID, rating: Int, comment: String?) async -> Bool {
-        guard let url = URL(string: "\(Config.baseURL)/vendors/\(vendorId.uuidString)/reviews") else { return false }
+    func submitReview(cafeId: UUID, rating: Int, comment: String?) async -> Bool {
+        guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafeId.uuidString)/reviews") else { return false }
         isSubmitting = true
         defer { isSubmitting = false }
         struct Body: Encodable { let rating: Int; let comment: String? }
         guard let json = try? JSONEncoder().encode(Body(rating: rating, comment: comment)) else { return false }
         do {
             _ = try await apiClient.post(url, json: json)
-            await fetchReviews(vendorId: vendorId)
-            await fetchSummary(vendorId: vendorId)
+            await fetchReviews(cafeId: cafeId)
+            await fetchSummary(cafeId: cafeId)
             return true
         } catch {
             self.error = error.localizedDescription

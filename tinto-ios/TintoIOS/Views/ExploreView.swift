@@ -74,9 +74,9 @@ struct ExploreView: View {
                 case .reviews(let cafe):
                     ReviewsView(cafe: cafe, viewModel: vmStore.reviewVM(for: cafe.id))
                 case .loyaltyCard(let cafe):
-                    LoyaltyCardView(vendorId: cafe.id, cafeName: cafe.name, viewModel: vmStore.loyaltyVM(for: cafe.id))
+                    LoyaltyCardView(cafeId: cafe.id, cafeName: cafe.name, viewModel: vmStore.loyaltyVM(for: cafe.id))
                 case .writeReview(let cafe):
-                    WriteReviewView(vendorId: cafe.id, vendorName: cafe.name, viewModel: vmStore.reviewVM(for: cafe.id))
+                    WriteReviewView(cafeId: cafe.id, cafeName: cafe.name, viewModel: vmStore.reviewVM(for: cafe.id))
                 }
             }
             .navigationTitle("Explore")

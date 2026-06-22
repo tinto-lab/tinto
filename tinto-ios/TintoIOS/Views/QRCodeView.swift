@@ -13,10 +13,10 @@ struct QRCodeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    if viewModel.vendors.count > 1 {
-                        Picker("Vendor", selection: $viewModel.selectedVendor) {
-                            ForEach(viewModel.vendors) { vendor in
-                                Text(vendor.name).tag(Optional(vendor))
+                    if viewModel.cafes.count > 1 {
+                        Picker("Cafe", selection: $viewModel.selectedCafe) {
+                            ForEach(viewModel.cafes) { cafe in
+                                Text(cafe.name).tag(Optional(cafe))
                             }
                         }
                         .pickerStyle(.menu)
@@ -41,7 +41,7 @@ struct QRCodeView: View {
                                 }
                             }
 
-                        if let name = viewModel.selectedVendor?.name {
+                        if let name = viewModel.selectedCafe?.name {
                             Text(name)
                                 .font(.headline)
                         }
@@ -71,8 +71,8 @@ struct QRCodeView: View {
                                 .buttonStyle(.bordered)
                         }
                         .padding()
-                    } else if viewModel.vendors.isEmpty {
-                        Text("No vendors found.\nCreate a vendor to generate a QR code.")
+                    } else if viewModel.cafes.isEmpty {
+                        Text("No cafes found.\nCreate a cafe to generate a QR code.")
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.secondary)
                             .padding()
@@ -84,7 +84,7 @@ struct QRCodeView: View {
             }
             .navigationTitle("Check-In Code")
             .task {
-                await viewModel.loadVendors()
+                await viewModel.loadCafes()
             }
         }
     }
@@ -93,7 +93,7 @@ struct QRCodeView: View {
 #Preview {
     let mockAPI = MockAPIClient(getStub: { url in
         if url.absoluteString.contains("/vendors/mine") {
-            return try JSONEncoder.api.encode([PreviewMocks.sampleVendor])
+            return try JSONEncoder.api.encode([PreviewMocks.sampleCafe])
         } else if url.absoluteString.contains("/qr-token") {
             return try JSONSerialization.data(withJSONObject: ["token": "dummy-qr-token"])
         }
