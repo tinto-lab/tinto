@@ -27,7 +27,7 @@ struct CafeDetailView: View {
     private let apiClient: APIClientProtocol
 
     private var hasChanges: Bool {
-        editAddress != (cafe.address ?? "") ||
+        editAddress != cafe.address ||
         editEmail != (cafe.email ?? "") ||
         editPhone != (cafe.phoneNumber ?? "") ||
         editInstagram != (cafe.instagramURL ?? "")
@@ -42,7 +42,7 @@ struct CafeDetailView: View {
         self.onCafeSaved = onCafeSaved
         self.apiClient = apiClient
         self._photoVM = State(initialValue: CafePhotoViewModel(cafeId: cafe.id, apiClient: apiClient))
-        self._editAddress = State(initialValue: cafe.address ?? "")
+        self._editAddress = State(initialValue: cafe.address)
         self._editEmail = State(initialValue: cafe.email ?? "")
         self._editPhone = State(initialValue: cafe.phoneNumber ?? "")
         self._editInstagram = State(initialValue: cafe.instagramURL ?? "")
@@ -197,20 +197,19 @@ struct CafeDetailView: View {
                 }
                 .padding(.vertical)
 
-                // Map if location is available
-                if let location = cafe.location {
-                    Map(initialPosition: .region(MKCoordinateRegion(
-                        center: CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude),
-                        span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))),
-                        interactionModes: []
-                    ) {
-                        Marker(cafe.name, coordinate: CLLocationCoordinate2D(
-                            latitude: location.latitude, longitude: location.longitude))
-                    }
-                    .frame(height: 250)
-                    .cornerRadius(12)
-                    .padding(.horizontal)
+                // Map
+                let location = cafe.location
+                Map(initialPosition: .region(MKCoordinateRegion(
+                    center: CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude),
+                    span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))),
+                    interactionModes: []
+                ) {
+                    Marker(cafe.name, coordinate: CLLocationCoordinate2D(
+                        latitude: location.latitude, longitude: location.longitude))
                 }
+                .frame(height: 250)
+                .cornerRadius(12)
+                .padding(.horizontal)
 
                 Spacer()
             }
@@ -323,7 +322,7 @@ struct CafeDetailView: View {
     }
 
     private func resetEditFields() {
-        editAddress = cafe.address ?? ""
+        editAddress = cafe.address
         editEmail = cafe.email ?? ""
         editPhone = cafe.phoneNumber ?? ""
         editInstagram = cafe.instagramURL ?? ""
@@ -333,23 +332,23 @@ struct CafeDetailView: View {
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(cafe.id)") else { return }
         struct Body: Encodable {
             let name: String
-            let address: String?
-            let country: String?
+            let address: String
+            let country: String
+            let latitude: Double
+            let longitude: Double
             let email: String?
             let phoneNumber: String?
             let instagramUrl: String?
-            let latitude: Double?
-            let longitude: Double?
         }
         let body = Body(
             name: cafe.name,
-            address: editAddress.isEmpty ? nil : editAddress,
-            country: cafe.country?.isEmpty == false ? cafe.country : nil,
+            address: editAddress,
+            country: cafe.country,
+            latitude: cafe.location.latitude,
+            longitude: cafe.location.longitude,
             email: editEmail.isEmpty ? nil : editEmail,
             phoneNumber: editPhone.isEmpty ? nil : editPhone,
-            instagramUrl: editInstagram.isEmpty ? nil : editInstagram,
-            latitude: cafe.location?.latitude,
-            longitude: cafe.location?.longitude
+            instagramUrl: editInstagram.isEmpty ? nil : editInstagram
         )
         guard let json = try? JSONEncoder().encode(body) else { return }
         isSaving = true

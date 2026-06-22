@@ -59,13 +59,13 @@ class VendorRepository(
     suspend fun save(
         ownerId: UUID,
         name: String,
+        latitude: Double,
+        longitude: Double,
+        country: String,
+        address: String,
         instagramUrl: String? = null,
         email: String? = null,
         phoneNumber: String? = null,
-        latitude: Double? = null,
-        longitude: Double? = null,
-        country: String? = null,
-        address: String? = null,
     ): Vendor {
         val rows = client.preparedQuery(
             """
@@ -81,13 +81,13 @@ class VendorRepository(
     suspend fun update(
         id: UUID,
         name: String,
+        latitude: Double,
+        longitude: Double,
+        country: String,
+        address: String,
         instagramUrl: String? = null,
         email: String? = null,
         phoneNumber: String? = null,
-        latitude: Double? = null,
-        longitude: Double? = null,
-        country: String? = null,
-        address: String? = null,
     ): Vendor? {
         val rows = client.preparedQuery(
             """

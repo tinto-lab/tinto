@@ -35,16 +35,14 @@ class CreateCafeViewModel: NSObject, CLLocationManagerDelegate {
         super.init()
         locationManager.delegate = self
         name = existingCafe.name
-        address = existingCafe.address ?? ""
-        country = existingCafe.country ?? ""
+        address = existingCafe.address
+        country = existingCafe.country
         email = existingCafe.email ?? ""
         phoneNumber = existingCafe.phoneNumber ?? ""
         instagramUrl = existingCafe.instagramURL ?? ""
-        if let location = existingCafe.location {
-            latitude = location.latitude
-            longitude = location.longitude
-            locationStatus = .granted
-        }
+        latitude = existingCafe.location.latitude
+        longitude = existingCafe.location.longitude
+        locationStatus = .granted
     }
 
     func requestLocation() {
@@ -83,25 +81,26 @@ class CreateCafeViewModel: NSObject, CLLocationManagerDelegate {
 
     func updateCafe(id: UUID) async -> Cafe? {
         guard let url = URL(string: "\(Config.baseURL)/vendors/\(id)") else { return nil }
+        guard let latitude, let longitude else { return nil }
         struct Body: Encodable {
             let name: String
-            let address: String?
-            let country: String?
+            let address: String
+            let country: String
+            let latitude: Double
+            let longitude: Double
             let email: String?
             let phoneNumber: String?
             let instagramUrl: String?
-            let latitude: Double?
-            let longitude: Double?
         }
         let body = Body(
             name: name.trimmingCharacters(in: .whitespaces),
-            address: address.isEmpty ? nil : address,
-            country: country.isEmpty ? nil : country,
+            address: address,
+            country: country,
+            latitude: latitude,
+            longitude: longitude,
             email: email.isEmpty ? nil : email,
             phoneNumber: phoneNumber.isEmpty ? nil : phoneNumber,
-            instagramUrl: instagramUrl.isEmpty ? nil : instagramUrl,
-            latitude: latitude,
-            longitude: longitude
+            instagramUrl: instagramUrl.isEmpty ? nil : instagramUrl
         )
         guard let json = try? JSONEncoder().encode(body) else { return nil }
         isSaving = true
@@ -118,25 +117,26 @@ class CreateCafeViewModel: NSObject, CLLocationManagerDelegate {
 
     func createCafe() async -> Cafe? {
         guard let url = URL(string: "\(Config.baseURL)/vendors") else { return nil }
+        guard let latitude, let longitude else { return nil }
         struct Body: Encodable {
             let name: String
-            let address: String?
-            let country: String?
+            let address: String
+            let country: String
+            let latitude: Double
+            let longitude: Double
             let email: String?
             let phoneNumber: String?
             let instagramUrl: String?
-            let latitude: Double?
-            let longitude: Double?
         }
         let body = Body(
             name: name.trimmingCharacters(in: .whitespaces),
-            address: address.isEmpty ? nil : address,
-            country: country.isEmpty ? nil : country,
+            address: address,
+            country: country,
+            latitude: latitude,
+            longitude: longitude,
             email: email.isEmpty ? nil : email,
             phoneNumber: phoneNumber.isEmpty ? nil : phoneNumber,
-            instagramUrl: instagramUrl.isEmpty ? nil : instagramUrl,
-            latitude: latitude,
-            longitude: longitude
+            instagramUrl: instagramUrl.isEmpty ? nil : instagramUrl
         )
         guard let json = try? JSONEncoder().encode(body) else { return nil }
         isSaving = true

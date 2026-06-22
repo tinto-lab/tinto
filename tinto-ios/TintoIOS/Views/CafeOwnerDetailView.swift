@@ -124,34 +124,21 @@ struct CafeOwnerDetailView: View {
 private struct CafeInfoCard: View {
     let cafe: Cafe
 
-    private var hasAnyDetail: Bool {
-        !(cafe.address?.isEmpty ?? true) || !(cafe.country?.isEmpty ?? true) ||
-        cafe.email != nil || cafe.phoneNumber != nil ||
-        cafe.instagramURL != nil
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !hasAnyDetail {
-                Text("No details yet")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.claudeSubtle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                if let address = cafe.address, !address.isEmpty {
-                    infoRow(icon: "mappin", value: cafe.country.map { "\(address), \($0)" } ?? address)
-                } else if let country = cafe.country, !country.isEmpty {
-                    infoRow(icon: "mappin", value: country)
-                }
-                if let email = cafe.email {
-                    infoRow(icon: "envelope", value: email)
-                }
-                if let phone = cafe.phoneNumber {
-                    infoRow(icon: "phone", value: phone)
-                }
-                if let instagram = cafe.instagramURL {
-                    infoRow(icon: "camera", value: instagram)
-                }
+            if !cafe.address.isEmpty {
+                infoRow(icon: "mappin", value: cafe.country.isEmpty ? cafe.address : "\(cafe.address), \(cafe.country)")
+            } else if !cafe.country.isEmpty {
+                infoRow(icon: "mappin", value: cafe.country)
+            }
+            if let email = cafe.email {
+                infoRow(icon: "envelope", value: email)
+            }
+            if let phone = cafe.phoneNumber {
+                infoRow(icon: "phone", value: phone)
+            }
+            if let instagram = cafe.instagramURL {
+                infoRow(icon: "camera", value: instagram)
             }
         }
         .padding(16)

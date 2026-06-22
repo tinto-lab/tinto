@@ -80,13 +80,13 @@ class VendorResource(
         return vendorRepository.save(
             ownerId = ownerId,
             name = body.name,
-            instagramUrl = body.instagramUrl,
-            email = body.email,
-            phoneNumber = body.phoneNumber,
             latitude = body.latitude,
             longitude = body.longitude,
             country = body.country,
             address = body.address,
+            instagramUrl = body.instagramUrl,
+            email = body.email,
+            phoneNumber = body.phoneNumber,
         )
     }
     @PATCH
@@ -104,13 +104,13 @@ class VendorResource(
         return vendorRepository.update(
             id = id,
             name = body.name,
-            instagramUrl = body.instagramUrl,
-            email = body.email,
-            phoneNumber = body.phoneNumber,
             latitude = body.latitude,
             longitude = body.longitude,
             country = body.country,
             address = body.address,
+            instagramUrl = body.instagramUrl,
+            email = body.email,
+            phoneNumber = body.phoneNumber,
         ) ?: throw NotFoundException()
     }
 }
@@ -119,22 +119,22 @@ data class QrTokenResponse(val token: String)
 
 data class CreateVendorRequest(
     val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val country: String,
+    val address: String,
     val instagramUrl: String? = null,
     val email: String? = null,
     val phoneNumber: String? = null,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val country: String? = null,
-    val address: String? = null,
 )
 
 data class UpdateVendorRequest(
     val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val country: String,
+    val address: String,
     val instagramUrl: String? = null,
     val email: String? = null,
     val phoneNumber: String? = null,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val country: String? = null,
-    val address: String? = null,
 )
