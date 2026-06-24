@@ -11,6 +11,7 @@ data class VendorReview(
     val rating: Int,
     val comment: String?,
     val createdAt: OffsetDateTime,
+    val hiddenAt: OffsetDateTime? = null,
 )
 
 data class ReviewSummary(

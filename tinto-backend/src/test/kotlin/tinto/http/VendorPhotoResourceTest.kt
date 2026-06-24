@@ -55,7 +55,7 @@ class VendorPhotoResourceTest {
 
     @Test
     fun `GET photos is public and returns empty list for new vendor`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .`when`().get("/vendors/${vendor.id}/photos")
             .then()
@@ -67,7 +67,7 @@ class VendorPhotoResourceTest {
 
     @Test
     fun `POST photos returns 401 without authentication`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .contentType(ContentType.MULTIPART)
             .multiPart("photo", "test.jpg", byteArrayOf(1, 2, 3), "image/jpeg")
@@ -79,7 +79,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000088")
     fun `POST photos returns 403 when user does not own the vendor`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         runBlocking {
             client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
                 .execute(Tuple.of(otherUserId)).awaitSuspending()
@@ -95,7 +95,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `POST photos uploads photo and returns 201 with metadata`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .contentType(ContentType.MULTIPART)
             .multiPart("photo", "test.jpg", byteArrayOf(1, 2, 3, 4, 5), "image/jpeg")
@@ -112,7 +112,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `GET photos after upload returns list with one entry`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .contentType(ContentType.MULTIPART)
             .multiPart("photo", "test.jpg", byteArrayOf(1, 2, 3), "image/jpeg")
@@ -131,7 +131,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `GET photo content returns image bytes`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         val photoId = given()
             .contentType(ContentType.MULTIPART)
             .multiPart("photo", "test.jpg", byteArrayOf(1, 2, 3, 4, 5), "image/jpeg")
@@ -149,7 +149,7 @@ class VendorPhotoResourceTest {
 
     @Test
     fun `GET photo content returns 404 for unknown photo`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .`when`().get("/vendors/${vendor.id}/photos/${UUID.randomUUID()}/content")
             .then()
@@ -161,7 +161,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `PATCH photo replaces file and returns updated metadata`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
 
         val photoId = given()
             .contentType(ContentType.MULTIPART)
@@ -186,7 +186,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `PATCH photo returns 404 for unknown photo`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .contentType(ContentType.MULTIPART)
             .multiPart("photo", "test.jpg", byteArrayOf(1, 2, 3), "image/jpeg")
@@ -200,7 +200,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `DELETE photo returns 204`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         val photoId = given()
             .contentType(ContentType.MULTIPART)
             .multiPart("photo", "test.jpg", byteArrayOf(1, 2, 3), "image/jpeg")
@@ -224,7 +224,7 @@ class VendorPhotoResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
     fun `DELETE photo returns 404 for unknown photo`() {
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         given()
             .`when`().delete("/vendors/${vendor.id}/photos/${UUID.randomUUID()}")
             .then()
@@ -236,7 +236,7 @@ class VendorPhotoResourceTest {
     fun `DELETE photo returns 403 when user does not own the vendor`() {
         // Vendor is owned by ownerId (099); this user (088) should get 403
         // Ownership check fires before photo existence check, so any photo UUID triggers it
-        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe") }
+        val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         runBlocking {
             client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
                 .execute(Tuple.of(otherUserId)).awaitSuspending()

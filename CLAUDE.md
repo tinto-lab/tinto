@@ -40,8 +40,7 @@ src/main/resources/
 ├── privateKey.pem           # RSA private key for signing JWTs (git-ignored, must be provisioned)
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
 └── db/migration/
-    ├── V1__schema.sql        # All core tables (users, vendors, loyalty, reviews)
-    └── V2__vendor_photos.sql # vendor_photos table
+    └── V1__schema.sql        # All tables (users, vendors, loyalty, reviews, photos, content_reports)
 ```
 
 ### Repository pattern
@@ -89,6 +88,7 @@ QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (
 | POST | `/vendors/{vendorId}/photos` | Bearer (owner) | Upload a photo (`multipart/form-data`, field: `photo`) |
 | PATCH | `/vendors/{vendorId}/photos/{photoId}` | Bearer (owner) | Replace a photo's file |
 | DELETE | `/vendors/{vendorId}/photos/{photoId}` | Bearer (owner) | Delete a photo |
+| POST | `/reports` | Bearer | Report a review or photo as objectionable (`{ contentType: REVIEW\|PHOTO, contentId, reason, details? }`). A single report hides the content immediately (App Store Guideline 1.2); deduped per user; cannot report your own content. Hidden content is filtered from all read paths (review list/summary, photo list, photo content). Moderation/un-hiding is manual via DB for v1. |
 
 ### Running & testing
 

@@ -2,6 +2,13 @@ import Observation
 import Foundation
 import CoreLocation
 
+enum LocationStatus {
+    case idle
+    case requesting
+    case granted
+    case denied
+}
+
 @Observable
 @MainActor
 class CreateCafeViewModel: NSObject, CLLocationManagerDelegate {

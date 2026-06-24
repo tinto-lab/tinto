@@ -16,15 +16,15 @@ CREATE TABLE user_roles (
 
 CREATE TABLE vendors (
     id            UUID             PRIMARY KEY DEFAULT uuidv7(),
-    owner_id      UUID             NOT NULL REFERENCES users(id),
+    owner_id      UUID             NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name          TEXT             NOT NULL,
     instagram_url TEXT,
     email         TEXT,
     phone_number  TEXT,
-    latitude      DOUBLE PRECISION,
-    longitude     DOUBLE PRECISION,
-    country       TEXT,
-    address       TEXT,
+    latitude      DOUBLE PRECISION NOT NULL,
+    longitude     DOUBLE PRECISION NOT NULL,
+    country       TEXT             NOT NULL,
+    address       TEXT             NOT NULL,
     created_at    TIMESTAMPTZ      NOT NULL DEFAULT now()
 );
 
@@ -50,7 +50,7 @@ CREATE INDEX ON loyalty_cards(customer_id, vendor_id, status);
 
 CREATE TABLE check_ins (
     id            UUID        PRIMARY KEY DEFAULT uuidv7(),
-    user_id       UUID        NOT NULL REFERENCES users(id),
+    user_id       UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     cafe_id       TEXT        NOT NULL,
     qr_jti        TEXT        NOT NULL UNIQUE,
     checked_in_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -63,7 +63,37 @@ CREATE TABLE vendor_reviews (
     customer_id UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     rating      INT         NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment     TEXT,
+    hidden_at   TIMESTAMPTZ,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX ON vendor_reviews(vendor_id, created_at DESC);
+
+CREATE TABLE vendor_photos (
+    id           UUID        PRIMARY KEY DEFAULT uuidv7(),
+    vendor_id    UUID        NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+    storage_key  TEXT        NOT NULL,
+    url          TEXT        NOT NULL,
+    content_type TEXT        NOT NULL DEFAULT 'image/jpeg',
+    file_size    BIGINT      NOT NULL DEFAULT 0,
+    hidden_at    TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ON vendor_photos(vendor_id, created_at);
+
+-- User-reportable content (App Store Guideline 1.2): reviews and photos.
+-- A single report hides the content immediately, pending manual moderation.
+CREATE TABLE content_reports (
+    id               UUID        PRIMARY KEY DEFAULT uuidv7(),
+    reporter_user_id UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    content_type     TEXT        NOT NULL CHECK (content_type IN ('review', 'photo')),
+    content_id       UUID        NOT NULL,
+    reason           TEXT        NOT NULL,
+    details          TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- one report per user per piece of content (dedupe)
+    UNIQUE (reporter_user_id, content_type, content_id)
+);
+
+CREATE INDEX ON content_reports(content_type, content_id);

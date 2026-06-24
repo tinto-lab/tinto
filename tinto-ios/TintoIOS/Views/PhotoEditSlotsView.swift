@@ -36,11 +36,20 @@ struct PhotoEditSlotsView: View {
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let image = UIImage(data: data) {
+                defer { pickerItem = nil }
+                do {
+                    guard let data = try await item.loadTransferable(type: Data.self),
+                          let image = UIImage(data: data) else {
+                        vm.error = "That photo couldn't be opened. Try a different photo."
+                        return
+                    }
                     handleImage(image)
+                } catch {
+                    // Common on the Simulator: its stock photos are iCloud stubs that
+                    // can't be exported (CloudPhotoLibraryErrorDomain 1006). On device
+                    // this means the photo isn't fully downloaded from iCloud.
+                    vm.error = "Couldn't load that photo. If it's stored in iCloud, open it in Photos to download it first, then try again."
                 }
-                pickerItem = nil
             }
         }
     }

@@ -56,7 +56,9 @@ struct CafeDetailView: View {
                     PhotoEditSlotsView(vm: photoVM)
                         .padding(.top, 8)
                 } else {
-                    PhotoCarouselView(photos: photoVM.photos)
+                    PhotoCarouselView(photos: photoVM.photos, onReported: {
+                        Task { await photoVM.load() }
+                    })
                 }
 
                 // Cafe name
@@ -257,6 +259,14 @@ struct CafeDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(isEditing)
         .background(Color.claudeBackground.ignoresSafeArea())
+        .alert("Photo Error", isPresented: Binding(
+            get: { photoVM.error != nil },
+            set: { if !$0 { photoVM.error = nil } }
+        )) {
+            Button("OK") { photoVM.error = nil }
+        } message: {
+            Text(photoVM.error ?? "")
+        }
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 if isEditing {

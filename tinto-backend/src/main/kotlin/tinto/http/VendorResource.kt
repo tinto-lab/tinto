@@ -130,10 +130,10 @@ data class CreateVendorRequest(
 
 data class UpdateVendorRequest(
     val name: String,
-    val latitude: Double,
-    val longitude: Double,
-    val country: String,
-    val address: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val country: String? = null,
+    val address: String? = null,
     val instagramUrl: String? = null,
     val email: String? = null,
     val phoneNumber: String? = null,

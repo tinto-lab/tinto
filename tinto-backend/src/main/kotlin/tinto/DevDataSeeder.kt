@@ -50,7 +50,18 @@ class DevDataSeeder(
         )
         loyaltyProgramRepository.create(dailyGrind.id, goalCount = 5)
 
-        vendorReviewRepository.create(dailyGrind.id, ownerId, 5, "Best espresso in town, always a great vibe!")
+        // A separate customer so at least one review is authored by someone other
+        // than the owner — lets the report flow be exercised in dev without hitting
+        // the "cannot report your own content" guard.
+        val customer = userRepository.upsert(
+            provider = "DEV",
+            providerId = "dev-customer-1",
+            email = "casey@example.com",
+            name = "Casey Customer",
+        ).user
+        userRepository.addRole(customer.id, Role.CUSTOMER)
+
+        vendorReviewRepository.create(dailyGrind.id, customer.id, 5, "Best espresso in town, always a great vibe!")
         vendorReviewRepository.create(dailyGrind.id, ownerId, 4, "Love the atmosphere. Coffee is consistently good.")
         vendorReviewRepository.create(dailyGrind.id, ownerId, 5, "My go-to spot every morning. Staff is super friendly.")
         vendorReviewRepository.create(dailyGrind.id, ownerId, 3, "Good coffee but can get crowded on weekends.")

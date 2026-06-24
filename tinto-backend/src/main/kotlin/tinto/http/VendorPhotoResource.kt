@@ -120,6 +120,7 @@ class VendorPhotoResource(
     ): Response {
         val photo = vendorPhotoRepository.findById(photoId) ?: throw NotFoundException()
         if (photo.vendorId != vendorId) throw NotFoundException()
+        if (photo.hiddenAt != null) throw NotFoundException()
         val bytes = photoStorageService.fetch(photo.storageKey)
         return Response.ok(bytes).type(photo.contentType).build()
     }

@@ -37,7 +37,12 @@ struct ReviewsView: View {
                     } else {
                         LazyVStack(spacing: 0) {
                             ForEach(viewModel.reviews) { review in
-                                ReviewRow(review: review)
+                                ReviewRow(review: review, onReported: {
+                                    Task {
+                                        await viewModel.fetchReviews(cafeId: cafe.id)
+                                        await viewModel.fetchSummary(cafeId: cafe.id)
+                                    }
+                                })
                                 Divider()
                                     .padding(.leading)
                             }
@@ -56,6 +61,10 @@ struct ReviewsView: View {
 
 private struct ReviewRow: View {
     let review: Review
+    var onReported: () -> Void = {}
+
+    @Environment(AuthTokenStore.self) private var authTokenStore
+    @State private var showReport = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -67,6 +76,21 @@ private struct ReviewRow: View {
                 Text(review.createdAt, style: .date)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if authTokenStore.token != nil {
+                    Menu {
+                        Button(role: .destructive) {
+                            showReport = true
+                        } label: {
+                            Label("Report", systemImage: "flag")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.caption)
+                            .foregroundStyle(Color.claudeSubtle)
+                            .padding(.leading, 6)
+                            .contentShape(Rectangle())
+                    }
+                }
             }
 
             HStack(spacing: 2) {
@@ -82,6 +106,9 @@ private struct ReviewRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+        }
+        .sheet(isPresented: $showReport) {
+            ReportContentView(contentType: .review, contentId: review.id, onReported: onReported)
         }
     }
 }
@@ -102,4 +129,5 @@ private struct ReviewRow: View {
             viewModel: reviewVM
         )
     }
+    .environment(AuthTokenStore.shared)
 }

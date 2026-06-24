@@ -50,7 +50,7 @@ class CheckInResourceTest {
             pool.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES (\$1, \$2)")
                 .execute(Tuple.of(id, role)).awaitSuspending()
         }
-        vendor = vendorRepository.save(ownerId, "Test Cafe", country = "USA", address = "1 Main St")
+        vendor = vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
         program = loyaltyProgramRepository.create(vendor.id, 5)
     }
 

@@ -11,4 +11,5 @@ data class VendorPhoto(
     val contentType: String,
     val fileSize: Long,
     val createdAt: OffsetDateTime,
+    val hiddenAt: OffsetDateTime? = null,
 )

@@ -22,6 +22,7 @@ class VendorReviewRepository(
         rating = row.getInteger("rating"),
         comment = row.getString("comment"),
         createdAt = row.getOffsetDateTime("created_at"),
+        hiddenAt = row.getOffsetDateTime("hidden_at"),
     )
 
     suspend fun create(vendorId: UUID, customerId: UUID, rating: Int, comment: String?): VendorReview {
@@ -54,16 +55,24 @@ class VendorReviewRepository(
             SELECT vr.*, u.name AS reviewer_name
             FROM vendor_reviews vr
             JOIN users u ON u.id = vr.customer_id
-            WHERE vr.vendor_id = $1
+            WHERE vr.vendor_id = $1 AND vr.hidden_at IS NULL
             ORDER BY vr.created_at DESC
             """.trimIndent()
         ).execute(Tuple.of(vendorId)).awaitSuspending()
         return rows.map { rowToReview(it) }
     }
 
+    /** Hides a review (idempotent). Returns true if a row was hidden by this call. */
+    suspend fun hide(id: UUID): Boolean {
+        val rows = client.preparedQuery(
+            "UPDATE vendor_reviews SET hidden_at = now() WHERE id = $1 AND hidden_at IS NULL"
+        ).execute(Tuple.of(id)).awaitSuspending()
+        return rows.rowCount() > 0
+    }
+
     suspend fun getSummary(vendorId: UUID): ReviewSummary {
         val rows = client.preparedQuery(
-            "SELECT COALESCE(AVG(rating), 0) AS average_rating, COUNT(*) AS total_count FROM vendor_reviews WHERE vendor_id = $1"
+            "SELECT COALESCE(AVG(rating), 0) AS average_rating, COUNT(*) AS total_count FROM vendor_reviews WHERE vendor_id = $1 AND hidden_at IS NULL"
         ).execute(Tuple.of(vendorId)).awaitSuspending()
         val row = rows.first()
         return ReviewSummary(

@@ -81,10 +81,10 @@ class VendorRepository(
     suspend fun update(
         id: UUID,
         name: String,
-        latitude: Double,
-        longitude: Double,
-        country: String,
-        address: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        country: String? = null,
+        address: String? = null,
         instagramUrl: String? = null,
         email: String? = null,
         phoneNumber: String? = null,
@@ -93,7 +93,8 @@ class VendorRepository(
             """
             UPDATE vendors
             SET name=$2, instagram_url=$3, email=$4, phone_number=$5,
-                latitude=$6, longitude=$7, country=$8, address=$9
+                latitude=COALESCE($6, latitude), longitude=COALESCE($7, longitude),
+                country=COALESCE($8, country), address=COALESCE($9, address)
             WHERE id=$1
             RETURNING *, false AS has_active_loyalty_program
             """.trimIndent()
