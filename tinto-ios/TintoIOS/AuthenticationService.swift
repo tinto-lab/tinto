@@ -39,6 +39,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
         let user = User(
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
             email: authResponse.email,
+            name: authResponse.name,
             userTypes: authResponse.userTypes
         )
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
@@ -63,6 +64,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
         let user = User(
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
             email: authResponse.email,
+            name: authResponse.name,
             userTypes: authResponse.userTypes
         )
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
@@ -131,6 +133,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
         let token: String
         let userId: String
         let email: String
+        let name: String?
         let userTypes: [User.UserType]
         let isNewUser: Bool
     }
@@ -147,7 +150,9 @@ class AuthenticationService: AuthenticationServiceProtocol {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw AuthenticationError.failed("Backend login failed")
+            let message = (try? JSONDecoder().decode([String: String].self, from: data))?["message"]
+                ?? "Sign in failed. Please try again."
+            throw AuthenticationError.failed(message)
         }
         return try JSONDecoder().decode(BackendAuthResponse.self, from: data)
     }

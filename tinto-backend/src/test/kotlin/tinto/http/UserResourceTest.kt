@@ -185,4 +185,74 @@ class UserResourceTest {
             .then()
             .statusCode(401)
     }
+
+    // --- PATCH /users/{userId} ---
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `PATCH user sets name and returns updated user`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Wei"}""")
+            .`when`().patch("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(200)
+            .body("name", org.hamcrest.CoreMatchers.equalTo("Wei"))
+    }
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `PATCH user trims whitespace from name`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"  Wei  "}""")
+            .`when`().patch("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(200)
+            .body("name", org.hamcrest.CoreMatchers.equalTo("Wei"))
+    }
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `PATCH user returns 400 when name is blank`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"   "}""")
+            .`when`().patch("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(400)
+    }
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `PATCH user returns 400 when name exceeds 100 characters`() {
+        val longName = "a".repeat(101)
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"$longName"}""")
+            .`when`().patch("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(400)
+    }
+
+    @Test
+    @TestSecurity(user = OTHER_USER_ID)
+    fun `PATCH user returns 403 when JWT user does not match path userId`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Wei"}""")
+            .`when`().patch("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    fun `PATCH user returns 401 when unauthenticated`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"name":"Wei"}""")
+            .`when`().patch("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(401)
+    }
 }

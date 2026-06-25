@@ -18,20 +18,21 @@ class VendorReviewRepository(
         id = row.getUUID("id"),
         vendorId = row.getUUID("vendor_id"),
         customerId = row.getUUID("customer_id"),
+        reviewerName = row.getString("reviewer_name"),
         rating = row.getInteger("rating"),
         comment = row.getString("comment"),
         createdAt = row.getOffsetDateTime("created_at"),
         hiddenAt = row.getOffsetDateTime("hidden_at"),
     )
 
-    suspend fun create(vendorId: UUID, customerId: UUID, rating: Int, comment: String?): VendorReview {
+    suspend fun create(vendorId: UUID, customerId: UUID, reviewerName: String, rating: Int, comment: String?): VendorReview {
         val rows = client.preparedQuery(
             """
-            INSERT INTO vendor_reviews (vendor_id, customer_id, rating, comment)
-            VALUES ($1, $2, $3, $4)
+            INSERT INTO vendor_reviews (vendor_id, customer_id, reviewer_name, rating, comment)
+            VALUES ($1, $2, $3, $4, $5)
             RETURNING id
             """.trimIndent()
-        ).execute(Tuple.of(vendorId, customerId, rating, comment)).awaitSuspending()
+        ).execute(Tuple.of(vendorId, customerId, reviewerName, rating, comment)).awaitSuspending()
         val id = rows.first().getUUID("id")
         return findById(id)!!
     }

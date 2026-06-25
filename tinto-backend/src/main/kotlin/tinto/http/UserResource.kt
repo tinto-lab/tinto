@@ -6,6 +6,7 @@ import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.DELETE
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.NotFoundException
+import jakarta.ws.rs.PATCH
 import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.PathParam
@@ -24,7 +25,8 @@ import tinto.model.Role
 import java.util.UUID
 
 data class RoleRequest(val role: String)
-data class UserResponse(val id: UUID, val email: String, val userTypes: List<String>)
+data class UpdateNameRequest(val name: String)
+data class UserResponse(val id: UUID, val email: String, val name: String?, val userTypes: List<String>)
 
 @Path("/users")
 @Authenticated
@@ -49,7 +51,7 @@ class UserResource(
         val role = runCatching { Role.valueOf(request.role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: ${request.role}") }
         userRepository.addRole(userId, role)
         val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.email, user.userTypes)
+        return UserResponse(user.id, user.email, user.name, user.userTypes)
     }
 
     @DELETE
@@ -65,7 +67,25 @@ class UserResource(
         val removed = userRepository.removeRole(userId, parsedRole)
         if (!removed) throw BadRequestException("Cannot remove the only role")
         val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.email, user.userTypes)
+        return UserResponse(user.id, user.email, user.name, user.userTypes)
+    }
+
+    @PATCH
+    @Path("/{userId}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun updateName(
+        @PathParam("userId") userId: UUID,
+        request: UpdateNameRequest,
+        @Context sc: SecurityContext,
+    ): UserResponse {
+        if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
+        val trimmed = request.name.trim()
+        if (trimmed.isBlank()) throw BadRequestException("Name cannot be blank")
+        if (trimmed.length > 100) throw BadRequestException("Name cannot exceed 100 characters")
+        userRepository.updateName(userId, trimmed)
+        val user = userRepository.findById(userId) ?: throw NotFoundException()
+        return UserResponse(user.id, user.email, user.name, user.userTypes)
     }
 
     @DELETE

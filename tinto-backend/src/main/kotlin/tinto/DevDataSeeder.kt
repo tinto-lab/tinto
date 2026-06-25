@@ -35,6 +35,7 @@ class DevDataSeeder(
             ).user
         val ownerId = owner.id
         userRepository.addRole(ownerId, Role.BUSINESS)
+        userRepository.updateName(ownerId, "Wei")
 
         val dailyGrind = vendorRepository.save(
             ownerId = ownerId,
@@ -58,12 +59,13 @@ class DevDataSeeder(
             email = "casey@example.com",
         ).user
         userRepository.addRole(customer.id, Role.CUSTOMER)
+        userRepository.updateName(customer.id, "Casey")
 
-        vendorReviewRepository.create(dailyGrind.id, customer.id, 5, "Best espresso in town, always a great vibe!")
-        vendorReviewRepository.create(dailyGrind.id, ownerId, 4, "Love the atmosphere. Coffee is consistently good.")
-        vendorReviewRepository.create(dailyGrind.id, ownerId, 5, "My go-to spot every morning. Staff is super friendly.")
-        vendorReviewRepository.create(dailyGrind.id, ownerId, 3, "Good coffee but can get crowded on weekends.")
-        vendorReviewRepository.create(dailyGrind.id, ownerId, 5, null)
+        vendorReviewRepository.create(dailyGrind.id, customer.id, "Casey", 5, "Best espresso in town, always a great vibe!")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, "Wei", 4, "Love the atmosphere. Coffee is consistently good.")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, "Wei", 5, "My go-to spot every morning. Staff is super friendly.")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, "Wei", 3, "Good coffee but can get crowded on weekends.")
+        vendorReviewRepository.create(dailyGrind.id, ownerId, "Wei", 5, null)
 
         vendorRepository.save(
             ownerId = ownerId,

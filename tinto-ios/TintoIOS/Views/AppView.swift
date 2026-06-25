@@ -41,6 +41,12 @@ struct AppView: View {
             }
             tabs
         }
+        .sheet(isPresented: Binding(
+            get: { authViewModel.needsNameSetup },
+            set: { _ in }
+        )) {
+            NameSetupView()
+        }
         .task {
             // Token already past its exp at launch: don't wait for the first
             // 401 — reset auth state and land on the sign-in screen now.

@@ -70,11 +70,12 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         if let result = signInResult {
             return result
         }
-        
+
         // Return a default mock user
         let user = User(
             id: UUID(),
             email: "jane.doe@example.com",
+            name: "Jane",
             userTypes: [.customer, .business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
@@ -87,10 +88,11 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         if let result = signInResult {
             return result
         }
-        
+
         let user = User(
             id: UUID(),
             email: "jane.doe.apple@example.com",
+            name: "Jane",
             userTypes: [.customer, .business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
@@ -107,6 +109,7 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         let user = User(
             id: UUID(),
             email: "jane.doe.apple@example.com",
+            name: "Jane",
             userTypes: [.customer, .business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
@@ -168,6 +171,7 @@ struct PreviewMocks {
                 id: UUID(),
                 cafeId: sampleCafeId,
                 customerId: UUID(),
+                reviewerName: "Alice",
                 rating: 5,
                 comment: "Best pour-over in the city! Staff is incredibly welcoming.",
                 createdAt: Calendar.current.date(byAdding: .day, value: -2, to: .now)!
@@ -176,6 +180,7 @@ struct PreviewMocks {
                 id: UUID(),
                 cafeId: sampleCafeId,
                 customerId: UUID(),
+                reviewerName: "Bob",
                 rating: 4,
                 comment: "Great workspace setup and fast Wi-Fi. Coffee is solid.",
                 createdAt: Calendar.current.date(byAdding: .day, value: -7, to: .now)!

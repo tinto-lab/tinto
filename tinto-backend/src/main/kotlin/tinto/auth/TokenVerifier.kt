@@ -13,7 +13,7 @@ import org.jose4j.jwt.consumer.InvalidJwtException
 
 data class ProviderClaims(
     val sub: String,
-    val email: String,
+    val email: String?,
 )
 
 interface TokenVerifier {
@@ -75,13 +75,11 @@ class AppleTokenVerifier(
 
         try {
             val claims = jwtConsumer.processToClaims(token)
-            val email = claims.getStringClaimValue("email")
-                ?: throw IllegalArgumentException("Apple token missing email claim")
             val sub = claims.subject
                 ?: throw IllegalArgumentException("Apple token missing sub claim")
             return ProviderClaims(
                 sub = sub,
-                email = email,
+                email = claims.getStringClaimValue("email"),
             )
         } catch (e: InvalidJwtException) {
             throw IllegalArgumentException("Invalid or expired Apple ID token: ${e.message}", e)

@@ -43,6 +43,9 @@ class AuthResourceTest {
         `when`(tokenVerifier.verify("APPLE", "valid-apple-token")).thenReturn(
             ProviderClaims(sub = "apple-sub-1", email = "apple@example.com")
         )
+        `when`(tokenVerifier.verify("APPLE", "apple-token-no-email")).thenReturn(
+            ProviderClaims(sub = "apple-sub-1", email = null)
+        )
     }
 
     @Test
@@ -91,6 +94,36 @@ class AuthResourceTest {
             .extract().path<String>("userId")
 
         assert(firstUserId == secondUserId)
+    }
+
+    @Test
+    fun `POST auth login with Apple token without email succeeds for returning user`() {
+        // First login seeds the account with email
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"provider":"APPLE","idToken":"valid-apple-token"}""")
+            .`when`().post("/auth/login")
+            .then()
+            .statusCode(200)
+
+        // Subsequent login with no email claim (Apple's normal behaviour) still works
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"provider":"APPLE","idToken":"apple-token-no-email"}""")
+            .`when`().post("/auth/login")
+            .then()
+            .statusCode(200)
+            .body("email", org.hamcrest.CoreMatchers.equalTo("apple@example.com"))
+    }
+
+    @Test
+    fun `POST auth login with Apple token without email returns 400 for unknown user`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"provider":"APPLE","idToken":"apple-token-no-email"}""")
+            .`when`().post("/auth/login")
+            .then()
+            .statusCode(400)
     }
 
     @Test

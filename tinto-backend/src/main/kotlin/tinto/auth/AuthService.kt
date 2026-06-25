@@ -4,6 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import io.smallrye.jwt.build.Jwt
 import jakarta.enterprise.context.ApplicationScoped
 import org.eclipse.microprofile.config.inject.ConfigProperty
+import jakarta.ws.rs.ClientErrorException
+import jakarta.ws.rs.core.Response
+import tinto.repository.UpsertResult
 import tinto.repository.UserRepository
 import java.time.Duration
 
@@ -12,6 +15,7 @@ data class AuthResponse(
     val token: String,
     val userId: String,
     val email: String,
+    val name: String?,
     val userTypes: List<String>,
     @get:JsonProperty("isNewUser") val isNewUser: Boolean,
 )
@@ -27,11 +31,23 @@ class AuthService(
     suspend fun login(request: LoginRequest): AuthResponse {
         val claims = tokenVerifier.verify(request.provider, request.idToken)
 
-        val result = userRepository.upsert(
-            provider = request.provider.uppercase(),
-            providerId = claims.sub,
-            email = claims.email,
-        )
+        val result = if (claims.email != null) {
+            userRepository.upsert(
+                provider = request.provider.uppercase(),
+                providerId = claims.sub,
+                email = claims.email,
+            )
+        } else {
+            // Apple omits email on subsequent sign-ins; use the stored email for returning users.
+            val existing = userRepository.findByProviderId(request.provider.uppercase(), claims.sub)
+                ?: throw ClientErrorException(
+                    Response.status(400)
+                        .entity(mapOf("message" to "Apple did not share your email. Please go to Settings → [Your Name] → Password & Security → Sign in with Apple, remove Tinto, then sign in again."))
+                        .type("application/json")
+                        .build()
+                )
+            UpsertResult(user = existing, isNewUser = false)
+        }
 
         val token = Jwt.issuer(issuer)
             .subject(result.user.id.toString())
@@ -43,6 +59,7 @@ class AuthService(
             token = token,
             userId = result.user.id.toString(),
             email = result.user.email,
+            name = result.user.name,
             userTypes = result.user.userTypes,
             isNewUser = result.isNewUser,
         )

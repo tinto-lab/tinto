@@ -16,6 +16,7 @@ struct ProfileView: View {
     @State private var profileViewModel: ProfileViewModel
     @State private var roleToConfirm: User.UserType?
     @State private var showDeleteConfirmation = false
+    @State private var showNameEdit = false
     @AppStorage("colorScheme") private var colorSchemePreference = "system"
 
     init(apiClient: APIClientProtocol = APIClient.shared) {
@@ -64,6 +65,12 @@ struct ProfileView: View {
                 }
 
                 Section("Account") {
+                    Button {
+                        showNameEdit = true
+                    } label: {
+                        LabeledContent("Name", value: user.name ?? "")
+                            .foregroundStyle(Color.claudeInk)
+                    }
                     LabeledContent("Email", value: user.email)
                 }
 
@@ -126,6 +133,9 @@ struct ProfileView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This action cannot be undone. All your data, including check-ins and reviews, will be permanently deleted.")
+        }
+        .sheet(isPresented: $showNameEdit) {
+            NameEditSheet(profileViewModel: profileViewModel)
         }
     }
 
@@ -258,6 +268,57 @@ struct ProfileView: View {
     }
 }
 
+// MARK: - Name Edit Sheet
+
+private struct NameEditSheet: View {
+    let profileViewModel: ProfileViewModel
+    @Environment(AuthenticationViewModel.self) private var authViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+
+    init(profileViewModel: ProfileViewModel) {
+        self.profileViewModel = profileViewModel
+        self._name = State(initialValue: "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Display name", text: $name)
+                        .autocorrectionDisabled()
+                } footer: {
+                    if let error = profileViewModel.error {
+                        Text(error)
+                            .foregroundStyle(Color.claudeSubtle)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.claudeBackground.ignoresSafeArea())
+            .navigationTitle("Edit Name")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            await profileViewModel.updateName(name, authViewModel: authViewModel)
+                            if profileViewModel.error == nil { dismiss() }
+                        }
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || profileViewModel.isLoading)
+                }
+            }
+            .onAppear {
+                name = authViewModel.currentUser?.name ?? ""
+            }
+        }
+    }
+}
+
 // MARK: - Custom Button Styles
 
 private struct GoogleSignInButtonStyle: ButtonStyle {
@@ -296,6 +357,7 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
     let _ = authVM.currentUser = User(
         id: UUID(),
         email: "john.doe@example.com",
+        name: "John",
         userTypes: [.customer]
     )
     let _ = authVM.activeRole = .customer
@@ -311,6 +373,7 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
     let _ = authVM.currentUser = User(
         id: UUID(),
         email: "owner@coffeeshop.com",
+        name: "Owner",
         userTypes: [.customer, .business]
     )
     let _ = authVM.activeRole = .business

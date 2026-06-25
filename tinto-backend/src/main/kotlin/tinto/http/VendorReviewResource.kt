@@ -14,6 +14,7 @@ import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.core.SecurityContext
 import tinto.repository.VendorReviewRepository
 import tinto.repository.VendorRepository
+import tinto.repository.UserRepository
 import tinto.model.CreateReviewRequest
 import tinto.model.ReviewSummary
 import tinto.model.VendorReview
@@ -22,7 +23,8 @@ import java.util.UUID
 @Path("/vendors/{vendorId}/reviews")
 class VendorReviewResource(
     private val vendorReviewRepository: VendorReviewRepository,
-    private val vendorRepository: VendorRepository
+    private val vendorRepository: VendorRepository,
+    private val userRepository: UserRepository,
 ) {
 
     @GET
@@ -51,7 +53,9 @@ class VendorReviewResource(
         vendorRepository.findById(vendorId) ?: throw NotFoundException()
         if (body.rating < 1 || body.rating > 5) throw BadRequestException("Rating must be between 1 and 5")
         val customerId = UUID.fromString(sc.userPrincipal.name)
-        val review = vendorReviewRepository.create(vendorId, customerId, body.rating, body.comment)
+        val user = userRepository.findById(customerId) ?: throw NotFoundException()
+        val reviewerName = user.name ?: throw BadRequestException("Display name must be set before submitting a review")
+        val review = vendorReviewRepository.create(vendorId, customerId, reviewerName, body.rating, body.comment)
         return Response.status(Response.Status.CREATED).entity(review).build()
     }
 }

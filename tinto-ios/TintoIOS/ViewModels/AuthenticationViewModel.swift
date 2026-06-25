@@ -21,6 +21,10 @@ class AuthenticationViewModel {
         currentUser != nil
     }
 
+    var needsNameSetup: Bool {
+        isAuthenticated && currentUser?.name == nil
+    }
+
     private let authService: AuthenticationServiceProtocol
     private let userDefaultsKey = "currentUser"
     private let activeRoleKey = "activeRole"
