@@ -37,7 +37,7 @@ class VendorResourceTest {
     @BeforeEach
     fun setUp(): Unit = runBlocking {
         client.query("TRUNCATE TABLE vendors, users CASCADE").execute().awaitSuspending()
-        client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'owner@test.com', 'Test Owner', 'dev', 'test-owner')")
+        client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'owner@test.com', 'dev', 'test-owner')")
             .execute(io.vertx.mutiny.sqlclient.Tuple.of(ownerId)).awaitSuspending()
         client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'CUSTOMER'), ($1, 'BUSINESS')")
             .execute(io.vertx.mutiny.sqlclient.Tuple.of(ownerId)).awaitSuspending()
@@ -144,7 +144,7 @@ class VendorResourceTest {
     fun `GET vendors mine returns only vendors owned by the authenticated user`() {
         val otherOwnerId = UUID.fromString("00000000-0000-0000-0000-000000000088")
         runBlocking {
-            client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
+            client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'other@test.com', 'dev', 'other')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
             client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
@@ -196,7 +196,7 @@ class VendorResourceTest {
     fun `GET vendors qr-token returns 403 when user does not own the vendor`() {
         val otherOwnerId = UUID.fromString("00000000-0000-0000-0000-000000000088")
         runBlocking {
-            client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
+            client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'other@test.com', 'dev', 'other')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
             client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
@@ -269,7 +269,7 @@ class VendorResourceTest {
     fun `PATCH vendors returns 403 when user does not own the vendor`() {
         val otherOwnerId = UUID.fromString("00000000-0000-0000-0000-000000000088")
         runBlocking {
-            client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
+            client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'other@test.com', 'dev', 'other')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
             client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()

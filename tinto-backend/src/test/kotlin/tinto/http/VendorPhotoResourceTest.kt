@@ -37,7 +37,7 @@ class VendorPhotoResourceTest {
     @BeforeEach
     fun setUp(): Unit = runBlocking {
         client.query("TRUNCATE TABLE users CASCADE").execute().awaitSuspending()
-        client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'owner@test.com', 'Test Owner', 'dev', 'test-owner')")
+        client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'owner@test.com', 'dev', 'test-owner')")
             .execute(Tuple.of(ownerId)).awaitSuspending()
         client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
             .execute(Tuple.of(ownerId)).awaitSuspending()
@@ -81,7 +81,7 @@ class VendorPhotoResourceTest {
     fun `POST photos returns 403 when user does not own the vendor`() {
         val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         runBlocking {
-            client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
+            client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'other@test.com', 'dev', 'other')")
                 .execute(Tuple.of(otherUserId)).awaitSuspending()
         }
         given()
@@ -238,7 +238,7 @@ class VendorPhotoResourceTest {
         // Ownership check fires before photo existence check, so any photo UUID triggers it
         val vendor = runBlocking { vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
         runBlocking {
-            client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, 'other@test.com', 'Other', 'dev', 'other')")
+            client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'other@test.com', 'dev', 'other')")
                 .execute(Tuple.of(otherUserId)).awaitSuspending()
         }
         given()

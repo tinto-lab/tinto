@@ -45,7 +45,7 @@ class CheckInResourceTest {
             Triple(ownerId,    "owner@ci.com",    "BUSINESS"),
             Triple(customerId, "customer@ci.com", "CUSTOMER"),
         )) {
-            pool.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES (\$1, \$2, 'Test', 'dev', \$2)")
+            pool.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES (\$1, \$2, 'dev', \$2)")
                 .execute(Tuple.of(id, email)).awaitSuspending()
             pool.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES (\$1, \$2)")
                 .execute(Tuple.of(id, role)).awaitSuspending()

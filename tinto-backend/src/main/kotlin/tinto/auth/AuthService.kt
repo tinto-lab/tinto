@@ -7,7 +7,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty
 import tinto.repository.UserRepository
 import java.time.Duration
 
-data class LoginRequest(val provider: String, val idToken: String, val name: String? = null)
+data class LoginRequest(val provider: String, val idToken: String)
 data class AuthResponse(
     val token: String,
     val userId: String,
@@ -27,13 +27,10 @@ class AuthService(
     suspend fun login(request: LoginRequest): AuthResponse {
         val claims = tokenVerifier.verify(request.provider, request.idToken)
 
-        val resolvedName = claims.name ?: request.name
-
         val result = userRepository.upsert(
             provider = request.provider.uppercase(),
             providerId = claims.sub,
             email = claims.email,
-            name = resolvedName,
         )
 
         val token = Jwt.issuer(issuer)

@@ -91,8 +91,8 @@ class AuthenticationViewModel {
     }
 
     @MainActor
-    func signInWithAppleToken(idToken: String, name: String?) async throws {
-        let result = try await authService.signInWithAppleToken(idToken: idToken, name: name)
+    func signInWithAppleToken(idToken: String) async throws {
+        let result = try await authService.signInWithAppleToken(idToken: idToken)
         currentUser = result.user
         isNewUser = result.isNewUser
         saveUser(result.user)
@@ -127,7 +127,7 @@ class AuthenticationViewModel {
             var appleCode: String? = nil
             if loginProvider == "apple" {
                 // Prompt user to re-authenticate with Apple to get revocation authorizationCode
-                let (_, _, code) = try await authService.performAppleSignInForRevocation()
+                let (_, code) = try await authService.performAppleSignInForRevocation()
                 appleCode = code
             }
 

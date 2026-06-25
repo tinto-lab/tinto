@@ -127,7 +127,7 @@ setup_secret() {
 
 setup_secret "tinto-jwt-private-key" "src/main/resources/privateKey.pem"
 setup_secret "tinto-jwt-public-key" "src/main/resources/publicKey.pem"
-setup_secret "tinto-apple-private-key" "src/main/resources/AuthKey_D2QA39Z376.p8"
+setup_secret "tinto-apple-private-key" "src/main/resources/AuthKey_QQG385K2V2.p8"
 
 echo "=== Building container image via Cloud Build ==="
 IMAGE_URL="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"

@@ -2,7 +2,6 @@ import Foundation
 
 struct User: Codable {
     let id: UUID
-    let name: String
     let email: String
     let userTypes: [UserType]
 
@@ -19,7 +18,7 @@ struct User: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, email
+        case id, email
         case userTypes = "userTypes"
     }
 }

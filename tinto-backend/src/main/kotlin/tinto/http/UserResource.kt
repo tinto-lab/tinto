@@ -24,7 +24,7 @@ import tinto.model.Role
 import java.util.UUID
 
 data class RoleRequest(val role: String)
-data class UserResponse(val id: UUID, val name: String?, val email: String, val userTypes: List<String>)
+data class UserResponse(val id: UUID, val email: String, val userTypes: List<String>)
 
 @Path("/users")
 @Authenticated
@@ -49,7 +49,7 @@ class UserResource(
         val role = runCatching { Role.valueOf(request.role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: ${request.role}") }
         userRepository.addRole(userId, role)
         val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.name, user.email, user.userTypes)
+        return UserResponse(user.id, user.email, user.userTypes)
     }
 
     @DELETE
@@ -65,7 +65,7 @@ class UserResource(
         val removed = userRepository.removeRole(userId, parsedRole)
         if (!removed) throw BadRequestException("Cannot remove the only role")
         val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.name, user.email, user.userTypes)
+        return UserResponse(user.id, user.email, user.userTypes)
     }
 
     @DELETE

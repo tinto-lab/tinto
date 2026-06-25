@@ -18,7 +18,6 @@ class VendorReviewRepository(
         id = row.getUUID("id"),
         vendorId = row.getUUID("vendor_id"),
         customerId = row.getUUID("customer_id"),
-        reviewerName = row.getString("reviewer_name"),
         rating = row.getInteger("rating"),
         comment = row.getString("comment"),
         createdAt = row.getOffsetDateTime("created_at"),
@@ -40,9 +39,8 @@ class VendorReviewRepository(
     suspend fun findById(id: UUID): VendorReview? {
         val rows = client.preparedQuery(
             """
-            SELECT vr.*, u.name AS reviewer_name
+            SELECT vr.*
             FROM vendor_reviews vr
-            JOIN users u ON u.id = vr.customer_id
             WHERE vr.id = $1
             """.trimIndent()
         ).execute(Tuple.of(id)).awaitSuspending()
@@ -52,9 +50,8 @@ class VendorReviewRepository(
     suspend fun findByVendor(vendorId: UUID): List<VendorReview> {
         val rows = client.preparedQuery(
             """
-            SELECT vr.*, u.name AS reviewer_name
+            SELECT vr.*
             FROM vendor_reviews vr
-            JOIN users u ON u.id = vr.customer_id
             WHERE vr.vendor_id = $1 AND vr.hidden_at IS NULL
             ORDER BY vr.created_at DESC
             """.trimIndent()

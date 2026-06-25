@@ -38,10 +38,10 @@ class AuthResourceTest {
     @BeforeEach
     fun setUpMocks() {
         `when`(tokenVerifier.verify("GOOGLE", "valid-google-token")).thenReturn(
-            ProviderClaims(sub = "google-sub-1", email = "google@example.com", name = "Google User")
+            ProviderClaims(sub = "google-sub-1", email = "google@example.com")
         )
         `when`(tokenVerifier.verify("APPLE", "valid-apple-token")).thenReturn(
-            ProviderClaims(sub = "apple-sub-1", email = "apple@example.com", name = null)
+            ProviderClaims(sub = "apple-sub-1", email = "apple@example.com")
         )
     }
 
@@ -63,7 +63,7 @@ class AuthResourceTest {
     fun `POST auth login with Apple token returns JWT and user info`() {
         given()
             .contentType(ContentType.JSON)
-            .body("""{"provider":"APPLE","idToken":"valid-apple-token","name":"Apple User"}""")
+            .body("""{"provider":"APPLE","idToken":"valid-apple-token"}""")
             .`when`().post("/auth/login")
             .then()
             .statusCode(200)

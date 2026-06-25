@@ -33,8 +33,8 @@ class UserResourceTest {
             client.query("TRUNCATE TABLE users CASCADE").execute().awaitSuspending()
             client.query(
                 """
-                INSERT INTO users (id, email, name, provider, provider_id)
-                VALUES ('$TEST_USER_ID', 'test@example.com', 'Test User', 'GOOGLE', 'google-test-sub')
+                INSERT INTO users (id, email, provider, provider_id)
+                VALUES ('$TEST_USER_ID', 'test@example.com', 'GOOGLE', 'google-test-sub')
                 """
             ).execute().awaitSuspending()
             client.query(

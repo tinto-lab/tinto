@@ -5,9 +5,9 @@ import AuthenticationServices
 protocol AuthenticationServiceProtocol {
     func signInWithGoogle() async throws -> AuthenticationService.SignInResult
     func signInWithApple() async throws -> AuthenticationService.SignInResult
-    func signInWithAppleToken(idToken: String, name: String?) async throws -> AuthenticationService.SignInResult
+    func signInWithAppleToken(idToken: String) async throws -> AuthenticationService.SignInResult
     func signOut()
-    func performAppleSignInForRevocation() async throws -> (idToken: String, name: String?, authorizationCode: String?)
+    func performAppleSignInForRevocation() async throws -> (idToken: String, authorizationCode: String?)
     func deleteAccount(userId: UUID, appleCode: String?) async throws
     func disconnectGoogle() async throws
 }
@@ -38,7 +38,6 @@ class AuthenticationService: AuthenticationServiceProtocol {
 
         let user = User(
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
-            name: result.user.profile?.name ?? "Google User",
             email: authResponse.email,
             userTypes: authResponse.userTypes
         )
@@ -53,35 +52,34 @@ class AuthenticationService: AuthenticationServiceProtocol {
         defer {
             self.appleSignInCoordinator = nil
         }
-        let (idToken, appleName, _) = try await performAppleSignIn()
-        return try await signInWithAppleToken(idToken: idToken, name: appleName)
+        let (idToken, _) = try await performAppleSignIn()
+        return try await signInWithAppleToken(idToken: idToken)
     }
 
-    func signInWithAppleToken(idToken: String, name: String?) async throws -> SignInResult {
-        let authResponse = try await backendLogin(provider: "apple", idToken: idToken, name: name)
+    func signInWithAppleToken(idToken: String) async throws -> SignInResult {
+        let authResponse = try await backendLogin(provider: "apple", idToken: idToken)
         AuthTokenStore.shared.token = authResponse.token
 
         let user = User(
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
-            name: name ?? "Apple User",
             email: authResponse.email,
             userTypes: authResponse.userTypes
         )
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
     }
 
-    func performAppleSignInForRevocation() async throws -> (idToken: String, name: String?, authorizationCode: String?) {
+    func performAppleSignInForRevocation() async throws -> (idToken: String, authorizationCode: String?) {
         defer {
             self.appleSignInCoordinator = nil
         }
         return try await performAppleSignIn()
     }
 
-    private func performAppleSignIn() async throws -> (idToken: String, name: String?, authorizationCode: String?) {
+    private func performAppleSignIn() async throws -> (idToken: String, authorizationCode: String?) {
         return try await withCheckedThrowingContinuation { continuation in
             let provider = ASAuthorizationAppleIDProvider()
             let request = provider.createRequest()
-            request.requestedScopes = [.fullName, .email]
+            request.requestedScopes = [.email]
 
             let controller = ASAuthorizationController(authorizationRequests: [request])
             let coordinator = AppleSignInCoordinator(continuation: continuation)
@@ -137,17 +135,14 @@ class AuthenticationService: AuthenticationServiceProtocol {
         let isNewUser: Bool
     }
 
-    private func backendLogin(provider: String, idToken: String, name: String? = nil) async throws -> BackendAuthResponse {
+    private func backendLogin(provider: String, idToken: String) async throws -> BackendAuthResponse {
         guard let url = URL(string: "\(Config.baseURL)/auth/login") else {
             throw AuthenticationError.failed("Invalid auth URL")
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var body: [String: String] = ["provider": provider, "idToken": idToken]
-        if let name {
-            body["name"] = name
-        }
+        let body: [String: String] = ["provider": provider, "idToken": idToken]
         request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -161,9 +156,9 @@ class AuthenticationService: AuthenticationServiceProtocol {
 // MARK: - Apple Sign In Coordinator
 
 class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
-    private let continuation: CheckedContinuation<(idToken: String, name: String?, authorizationCode: String?), Error>
+    private let continuation: CheckedContinuation<(idToken: String, authorizationCode: String?), Error>
 
-    init(continuation: CheckedContinuation<(idToken: String, name: String?, authorizationCode: String?), Error>) {
+    init(continuation: CheckedContinuation<(idToken: String, authorizationCode: String?), Error>) {
         self.continuation = continuation
         super.init()
     }
@@ -188,22 +183,12 @@ class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAut
             return
         }
 
-        var name: String? = nil
-        if let fullName = appleIDCredential.fullName {
-            let given = fullName.givenName ?? ""
-            let family = fullName.familyName ?? ""
-            let joined = [given, family].filter { !$0.isEmpty }.joined(separator: " ")
-            if !joined.isEmpty {
-                name = joined
-            }
-        }
-
         var authCodeString: String? = nil
         if let authCodeData = appleIDCredential.authorizationCode {
             authCodeString = String(data: authCodeData, encoding: .utf8)
         }
 
-        continuation.resume(returning: (idToken: identityTokenString, name: name, authorizationCode: authCodeString))
+        continuation.resume(returning: (idToken: identityTokenString, authorizationCode: authCodeString))
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {

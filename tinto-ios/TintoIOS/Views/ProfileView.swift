@@ -64,7 +64,6 @@ struct ProfileView: View {
                 }
 
                 Section("Account") {
-                    LabeledContent("Name", value: user.name)
                     LabeledContent("Email", value: user.email)
                 }
 
@@ -175,7 +174,7 @@ struct ProfileView: View {
                 }
 
                 SignInWithAppleButton(.signIn) { request in
-                    request.requestedScopes = [.fullName, .email]
+                    request.requestedScopes = [.email]
                 } onCompletion: { result in
                     handleAppleSignIn(result)
                 }
@@ -239,21 +238,11 @@ struct ProfileView: View {
                 return
             }
 
-            var name: String? = nil
-            if let fullName = appleIDCredential.fullName {
-                let given = fullName.givenName ?? ""
-                let family = fullName.familyName ?? ""
-                let joined = [given, family].filter { !$0.isEmpty }.joined(separator: " ")
-                if !joined.isEmpty {
-                    name = joined
-                }
-            }
-
             Task {
                 authViewModel.isLoading = true
                 authViewModel.errorMessage = nil
                 do {
-                    try await authViewModel.signInWithAppleToken(idToken: identityTokenString, name: name)
+                    try await authViewModel.signInWithAppleToken(idToken: identityTokenString)
                 } catch {
                     authViewModel.errorMessage = error.localizedDescription
                 }
@@ -306,7 +295,6 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
     let authVM = AuthenticationViewModel(authService: mockAuth)
     let _ = authVM.currentUser = User(
         id: UUID(),
-        name: "John Doe",
         email: "john.doe@example.com",
         userTypes: [.customer]
     )
@@ -322,7 +310,6 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
     let authVM = AuthenticationViewModel(authService: mockAuth)
     let _ = authVM.currentUser = User(
         id: UUID(),
-        name: "Coffee Shop Owner",
         email: "owner@coffeeshop.com",
         userTypes: [.customer, .business]
     )

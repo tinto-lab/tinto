@@ -25,14 +25,13 @@ class UserRepository(
 
     suspend fun findByProviderId(provider: String, providerId: String, txClient: SqlClient? = null): User? {
         val rows = (txClient ?: client).preparedQuery(
-            "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE provider = $1 AND provider_id = $2"
+            "SELECT id, email, provider, provider_id, created_at FROM users WHERE provider = $1 AND provider_id = $2"
         ).execute(Tuple.of(provider, providerId)).awaitSuspending()
         val row = rows.firstOrNull() ?: return null
         val userId = row.getUUID("id")
         return User(
             id = userId,
             email = row.getString("email"),
-            name = row.getString("name"),
             provider = row.getString("provider"),
             providerId = row.getString("provider_id"),
             userTypes = getRoles(userId, txClient),
@@ -42,14 +41,13 @@ class UserRepository(
 
     suspend fun findByEmail(email: String, txClient: SqlClient? = null): User? {
         val rows = (txClient ?: client).preparedQuery(
-            "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE email = $1 LIMIT 1"
+            "SELECT id, email, provider, provider_id, created_at FROM users WHERE email = $1 LIMIT 1"
         ).execute(Tuple.of(email)).awaitSuspending()
         val row = rows.firstOrNull() ?: return null
         val userId = row.getUUID("id")
         return User(
             id = userId,
             email = row.getString("email"),
-            name = row.getString("name"),
             provider = row.getString("provider"),
             providerId = row.getString("provider_id"),
             userTypes = getRoles(userId, txClient),
@@ -59,13 +57,12 @@ class UserRepository(
 
     suspend fun findById(id: UUID, txClient: SqlClient? = null): User? {
         val rows = (txClient ?: client).preparedQuery(
-            "SELECT id, email, name, provider, provider_id, created_at FROM users WHERE id = $1"
+            "SELECT id, email, provider, provider_id, created_at FROM users WHERE id = $1"
         ).execute(Tuple.of(id)).awaitSuspending()
         val row = rows.firstOrNull() ?: return null
         return User(
             id = row.getUUID("id"),
             email = row.getString("email"),
-            name = row.getString("name"),
             provider = row.getString("provider"),
             providerId = row.getString("provider_id"),
             userTypes = getRoles(id, txClient),
@@ -73,16 +70,16 @@ class UserRepository(
         )
     }
 
-    suspend fun upsert(provider: String, providerId: String, email: String, name: String?): UpsertResult {
+    suspend fun upsert(provider: String, providerId: String, email: String): UpsertResult {
         return client.withTransaction { conn ->
             conn.preparedQuery(
                 """
-                INSERT INTO users (email, name, provider, provider_id)
-                VALUES ($1, $2, $3, $4)
+                INSERT INTO users (email, provider, provider_id)
+                VALUES ($1, $2, $3)
                 ON CONFLICT (provider, provider_id) DO UPDATE SET email = EXCLUDED.email
-                RETURNING id, email, name, provider, provider_id, created_at, (xmax = 0) AS is_new_user
+                RETURNING id, email, provider, provider_id, created_at, (xmax = 0) AS is_new_user
                 """.trimIndent()
-            ).execute(Tuple.of(email, name, provider, providerId))
+            ).execute(Tuple.of(email, provider, providerId))
             .chain { rows ->
                 val row = rows.first()
                 val userId = row.getUUID("id")
@@ -97,8 +94,7 @@ class UserRepository(
                             user = User(
                                 id = userId,
                                 email = row.getString("email"),
-                                name = row.getString("name"),
-                                provider = row.getString("provider"),
+                                                    provider = row.getString("provider"),
                                 providerId = row.getString("provider_id"),
                                 userTypes = listOf(Role.CUSTOMER.name),
                                 createdAt = row.getOffsetDateTime("created_at"),
@@ -115,8 +111,7 @@ class UserRepository(
                             user = User(
                                 id = userId,
                                 email = row.getString("email"),
-                                name = row.getString("name"),
-                                provider = row.getString("provider"),
+                                                    provider = row.getString("provider"),
                                 providerId = row.getString("provider_id"),
                                 userTypes = roleRows.map { it.getString("role") },
                                 createdAt = row.getOffsetDateTime("created_at"),

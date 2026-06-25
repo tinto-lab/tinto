@@ -74,7 +74,6 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         // Return a default mock user
         let user = User(
             id: UUID(),
-            name: "Jane Doe",
             email: "jane.doe@example.com",
             userTypes: [.customer, .business]
         )
@@ -91,24 +90,22 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         
         let user = User(
             id: UUID(),
-            name: "Jane Doe (Apple)",
             email: "jane.doe.apple@example.com",
             userTypes: [.customer, .business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
     }
 
-    func signInWithAppleToken(idToken: String, name: String?) async throws -> AuthenticationService.SignInResult {
+    func signInWithAppleToken(idToken: String) async throws -> AuthenticationService.SignInResult {
         if let error = signInError {
             throw error
         }
         if let result = signInResult {
             return result
         }
-        
+
         let user = User(
             id: UUID(),
-            name: name ?? "Jane Doe (Apple)",
             email: "jane.doe.apple@example.com",
             userTypes: [.customer, .business]
         )
@@ -119,8 +116,8 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         // No-op for mocks
     }
 
-    func performAppleSignInForRevocation() async throws -> (idToken: String, name: String?, authorizationCode: String?) {
-        return (idToken: "mock-id-token", name: "Jane Doe (Apple)", authorizationCode: "mock-auth-code")
+    func performAppleSignInForRevocation() async throws -> (idToken: String, authorizationCode: String?) {
+        return (idToken: "mock-id-token", authorizationCode: "mock-auth-code")
     }
 
     func deleteAccount(userId: UUID, appleCode: String?) async throws {
@@ -171,7 +168,6 @@ struct PreviewMocks {
                 id: UUID(),
                 cafeId: sampleCafeId,
                 customerId: UUID(),
-                reviewerName: "Alice Smith",
                 rating: 5,
                 comment: "Best pour-over in the city! Staff is incredibly welcoming.",
                 createdAt: Calendar.current.date(byAdding: .day, value: -2, to: .now)!
@@ -180,7 +176,6 @@ struct PreviewMocks {
                 id: UUID(),
                 cafeId: sampleCafeId,
                 customerId: UUID(),
-                reviewerName: "Bob Jones",
                 rating: 4,
                 comment: "Great workspace setup and fast Wi-Fi. Coffee is solid.",
                 createdAt: Calendar.current.date(byAdding: .day, value: -7, to: .now)!

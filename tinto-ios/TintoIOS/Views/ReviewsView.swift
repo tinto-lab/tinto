@@ -69,7 +69,7 @@ private struct ReviewRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(review.reviewerName)
+                Text("Anonymous")
                     .font(.subheadline)
                     .bold()
                 Spacer()

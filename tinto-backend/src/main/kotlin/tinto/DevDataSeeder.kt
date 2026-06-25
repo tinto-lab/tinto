@@ -32,7 +32,6 @@ class DevDataSeeder(
                 provider = "GOOGLE",
                 providerId = "108806361510831928447",
                 email = "wang_w@gmx.de",
-                name = "Alex Wang",
             ).user
         val ownerId = owner.id
         userRepository.addRole(ownerId, Role.BUSINESS)
@@ -57,7 +56,6 @@ class DevDataSeeder(
             provider = "DEV",
             providerId = "dev-customer-1",
             email = "casey@example.com",
-            name = "Casey Customer",
         ).user
         userRepository.addRole(customer.id, Role.CUSTOMER)
 

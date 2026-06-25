@@ -45,8 +45,8 @@ class ReportResourceTest {
     }
 
     private suspend fun insertUser(id: UUID, email: String, providerId: String, role: String) {
-        client.preparedQuery("INSERT INTO users (id, email, name, provider, provider_id) VALUES ($1, $2, $3, 'dev', $4)")
-            .execute(Tuple.of(id, email, providerId, providerId)).awaitSuspending()
+        client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, $2, 'dev', $3)")
+            .execute(Tuple.of(id, email, providerId)).awaitSuspending()
         client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, $2)")
             .execute(Tuple.of(id, role)).awaitSuspending()
     }
