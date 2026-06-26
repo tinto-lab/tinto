@@ -11,24 +11,25 @@ struct SettingsView: View {
     @AppStorage("colorScheme") private var colorSchemePreference = "system"
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Appearance") {
-                    Picker("Theme", selection: $colorSchemePreference) {
-                        Text("System").tag("system")
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
-                    }
-                    .pickerStyle(.segmented)
+        List {
+            Section("Appearance") {
+                Picker("Theme", selection: $colorSchemePreference) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
                 }
+                .pickerStyle(.segmented)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.claudeBackground.ignoresSafeArea())
-            .navigationTitle("Settings")
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.claudeBackground.ignoresSafeArea())
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 #Preview {
-    SettingsView()
+    NavigationStack {
+        SettingsView()
+    }
 }

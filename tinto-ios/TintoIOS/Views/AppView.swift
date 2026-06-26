@@ -87,8 +87,8 @@ struct AppView: View {
                 ProfileView()
             }
             
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView()
+            Tab("More", systemImage: "ellipsis.circle", value: AppTab.more) {
+                MoreView()
             }
         }
         .onChange(of: scenePhase) { _, newPhase in

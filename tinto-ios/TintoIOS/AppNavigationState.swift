@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-    case explore, scan, qrCode, cafeManagement, settings, profile
+    case explore, scan, qrCode, cafeManagement, profile, more
 }
 
 enum CafeManagementDestination: Hashable {
