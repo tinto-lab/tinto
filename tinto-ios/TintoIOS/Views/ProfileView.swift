@@ -14,7 +14,7 @@ struct ProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @State private var profileViewModel: ProfileViewModel
-    @State private var roleToConfirm: User.UserType?
+    @State private var showBusinessSignup = false
     @State private var showDeleteConfirmation = false
     @State private var showNameEdit = false
     @AppStorage("colorScheme") private var colorSchemePreference = "system"
@@ -45,8 +45,8 @@ struct ProfileView: View {
                         set: { selected in
                             if types.contains(selected) {
                                 authViewModel.setActiveRole(selected)
-                            } else {
-                                roleToConfirm = selected
+                            } else if selected == .business {
+                                showBusinessSignup = true
                             }
                         }
                     )) {
@@ -54,14 +54,6 @@ struct ProfileView: View {
                         Text("Owner").tag(User.UserType.business)
                     }
                     .pickerStyle(.segmented)
-
-                    if profileViewModel.isLoading { ProgressView() }
-
-                    if let roleError = profileViewModel.error {
-                        Text(roleError)
-                            .font(.caption)
-                            .foregroundStyle(Color.secondary)
-                    }
                 }
 
                 Section("Account") {
@@ -97,26 +89,6 @@ struct ProfileView: View {
         .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle("Profile")
         .confirmationDialog(
-            "Add \(roleToConfirm?.displayName ?? "") role?",
-            isPresented: Binding(
-                get: { roleToConfirm != nil },
-                set: { if !$0 { roleToConfirm = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            if let role = roleToConfirm {
-                Button("Add \(role.displayName)") {
-                    roleToConfirm = nil
-                    Task { await profileViewModel.addRole(role, authViewModel: authViewModel) }
-                }
-            }
-            Button("Cancel", role: .cancel) { roleToConfirm = nil }
-        } message: {
-            if let role = roleToConfirm {
-                Text("You'll be able to use Tinto as a \(role.displayName).")
-            }
-        }
-        .confirmationDialog(
             "Delete Account?",
             isPresented: $showDeleteConfirmation,
             titleVisibility: .visible
@@ -136,6 +108,9 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showNameEdit) {
             NameEditSheet(profileViewModel: profileViewModel)
+        }
+        .sheet(isPresented: $showBusinessSignup) {
+            BusinessSignupView()
         }
     }
 

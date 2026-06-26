@@ -43,19 +43,47 @@ class UserResourceTest {
         }
     }
 
+    // --- GET /users/{userId} ---
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `GET user returns user for authenticated owner`() {
+        given()
+            .`when`().get("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(200)
+            .body("email", equalTo("test@example.com"))
+            .body("userTypes", hasItem("CUSTOMER"))
+    }
+
+    @Test
+    @TestSecurity(user = OTHER_USER_ID)
+    fun `GET user returns 403 when JWT user does not match path userId`() {
+        given()
+            .`when`().get("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    fun `GET user returns 401 when unauthenticated`() {
+        given()
+            .`when`().get("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(401)
+    }
+
     // --- POST /users/{userId}/roles ---
 
     @Test
     @TestSecurity(user = TEST_USER_ID)
-    fun `POST roles adds a new role and returns updated user`() {
+    fun `POST roles returns 403 when attempting to self-assign BUSINESS role`() {
         given()
             .contentType(ContentType.JSON)
             .body("""{"role":"BUSINESS"}""")
             .`when`().post("/users/$TEST_USER_ID/roles")
             .then()
-            .statusCode(200)
-            .body("userTypes", hasItem("CUSTOMER"))
-            .body("userTypes", hasItem("BUSINESS"))
+            .statusCode(403)
     }
 
     @Test

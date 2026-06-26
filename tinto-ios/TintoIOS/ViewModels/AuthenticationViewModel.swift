@@ -164,6 +164,16 @@ class AuthenticationViewModel {
 
     // MARK: - User Updates
 
+    @MainActor
+    func refreshCurrentUser() async {
+        guard let user = currentUser,
+              let url = URL(string: "\(Config.baseURL)/users/\(user.id)") else { return }
+        do {
+            let data = try await APIClient.shared.get(url)
+            updateUser(try JSONDecoder().decode(User.self, from: data))
+        } catch {}
+    }
+
     func updateUser(_ user: User) {
         currentUser = user
         saveUser(user)

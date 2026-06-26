@@ -4,6 +4,7 @@ import io.quarkus.security.Authenticated
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.DELETE
+import jakarta.ws.rs.GET
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.NotFoundException
 import jakarta.ws.rs.PATCH
@@ -38,6 +39,18 @@ class UserResource(
     private val appleRevocationService: AppleRevocationService,
 ) {
 
+    @GET
+    @Path("/{userId}")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun getUser(
+        @PathParam("userId") userId: UUID,
+        @Context sc: SecurityContext,
+    ): UserResponse {
+        if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
+        val user = userRepository.findById(userId) ?: throw NotFoundException()
+        return UserResponse(user.id, user.email, user.name, user.userTypes)
+    }
+
     @POST
     @Path("/{userId}/roles")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -49,6 +62,7 @@ class UserResource(
     ): UserResponse {
         if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
         val role = runCatching { Role.valueOf(request.role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: ${request.role}") }
+        if (role == Role.BUSINESS) throw ForbiddenException("Business role requires approval")
         userRepository.addRole(userId, role)
         val user = userRepository.findById(userId) ?: throw NotFoundException()
         return UserResponse(user.id, user.email, user.name, user.userTypes)

@@ -11,6 +11,7 @@ struct AppView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @Environment(AppNavigationState.self) private var navigationState
     @Environment(AuthTokenStore.self) private var authTokenStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var expiryBannerDismissed = false
 
     private static let expiryWarningWindow: TimeInterval = 5 * 60 // 5 minutes
@@ -84,6 +85,11 @@ struct AppView: View {
 
             Tab("Profile", systemImage: "person.circle", value: AppTab.profile) {
                 ProfileView()
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active && authViewModel.isAuthenticated {
+                Task { await authViewModel.refreshCurrentUser() }
             }
         }
         .onChange(of: authTokenStore.token) { _, newToken in
