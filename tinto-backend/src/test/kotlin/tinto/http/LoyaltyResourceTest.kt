@@ -44,15 +44,17 @@ class LoyaltyResourceTest {
     fun setUp(): Unit = runBlocking {
         pool.query("TRUNCATE TABLE users CASCADE").execute().awaitSuspending()
 
-        for ((id, email, extra) in listOf(
-            Triple(customerId,      "customer@test.com", "CUSTOMER"),
+        for ((id, email, role) in listOf(
+            Triple(customerId,      "customer@test.com", null),
             Triple(ownerId,         "owner@test.com",    "BUSINESS"),
-            Triple(otherCustomerId, "other@test.com",    "CUSTOMER"),
+            Triple(otherCustomerId, "other@test.com",    null),
         )) {
             pool.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES (\$1, \$2, 'dev', \$2)")
                 .execute(Tuple.of(id, email)).awaitSuspending()
-            pool.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES (\$1, \$2)")
-                .execute(Tuple.of(id, extra)).awaitSuspending()
+            if (role != null) {
+                pool.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES (\$1, \$2)")
+                    .execute(Tuple.of(id, role)).awaitSuspending()
+            }
         }
 
         val vendor = vendorRepository.save(ownerId, "The Daily Grind", latitude = 0.0, longitude = 0.0, country = "USA", address = "123 Main St")

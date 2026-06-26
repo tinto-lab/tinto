@@ -40,7 +40,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
             email: authResponse.email,
             name: authResponse.name,
-            userTypes: authResponse.userTypes
+            roles: authResponse.roles
         )
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
     }
@@ -65,7 +65,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
             id: UUID(uuidString: authResponse.userId) ?? UUID(),
             email: authResponse.email,
             name: authResponse.name,
-            userTypes: authResponse.userTypes
+            roles: authResponse.roles
         )
         return SignInResult(user: user, isNewUser: authResponse.isNewUser)
     }
@@ -134,7 +134,7 @@ class AuthenticationService: AuthenticationServiceProtocol {
         let userId: String
         let email: String
         let name: String?
-        let userTypes: [User.UserType]
+        let roles: [User.Role]
         let isNewUser: Bool
     }
 

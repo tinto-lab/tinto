@@ -37,18 +37,20 @@ class ReportResourceTest {
     fun setUp(): Unit = runBlocking {
         client.query("TRUNCATE TABLE users CASCADE").execute().awaitSuspending()
         insertUser(ownerId, "owner@test.com", "owner", "BUSINESS")
-        insertUser(reviewerId, "reviewer@test.com", "reviewer", "CUSTOMER")
-        insertUser(reporterId, "reporter@test.com", "reporter", "CUSTOMER")
+        insertUser(reviewerId, "reviewer@test.com", "reviewer", null)
+        insertUser(reporterId, "reporter@test.com", "reporter", null)
         vendorId = vendorRepository.save(
             ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St"
         ).id
     }
 
-    private suspend fun insertUser(id: UUID, email: String, providerId: String, role: String) {
+    private suspend fun insertUser(id: UUID, email: String, providerId: String, role: String?) {
         client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, $2, 'dev', $3)")
             .execute(Tuple.of(id, email, providerId)).awaitSuspending()
-        client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, $2)")
-            .execute(Tuple.of(id, role)).awaitSuspending()
+        if (role != null) {
+            client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, $2)")
+                .execute(Tuple.of(id, role)).awaitSuspending()
+        }
     }
 
     private suspend fun insertReview(comment: String): UUID {

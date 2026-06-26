@@ -158,10 +158,10 @@ A **Write a Review** chip is always visible on the detail page. Tapping it opens
 
 After a successful submission the review list and summary update automatically.
 
-## Role Switching
+## Mode Switching
 
-A user can hold multiple roles (`CUSTOMER`, `BUSINESS`). The Profile tab shows a segmented picker (`Customer | Owner`) that controls the **active role** — which mode the app runs in. Switching the active role is a local, instant state change stored in `UserDefaults`; no API call is made.
+Every user is implicitly a customer; `BUSINESS` is an elevated role granted via approval (see `User.roles` / `User.isBusiness`). The Profile tab shows a segmented picker (`Customer | Owner`) that controls the **active mode** (`UserMode`) — which mode the app runs in. Switching mode is a local, instant state change stored in `UserDefaults`; no API call is made.
 
-If the user taps a role they don't yet have, a confirmation sheet appears. On confirmation, the role is added to their account via `POST /users/{userId}/roles`, and the app switches to that role. Roles are never removed through this interface.
+If the user taps "Owner" without the BUSINESS role, the in-app business signup sheet (`BusinessSignupView`) appears so they can apply. The role is granted out of band (manual approval), after which the app picks it up on the next user refresh.
 
-`AuthenticationViewModel` holds both `currentUser` (all roles from the backend) and `activeRole` (the locally selected role).
+`AuthenticationViewModel` holds both `currentUser` (roles from the backend) and `activeMode` (the locally selected mode).

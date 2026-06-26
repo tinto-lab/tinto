@@ -53,7 +53,7 @@ class UserRepositoryTest {
         assertEquals("user@example.com", found.email)
         assertEquals("GOOGLE", found.provider)
         assertEquals("google-sub-123", found.providerId)
-        assertEquals(listOf("CUSTOMER"), found.userTypes)
+        assertEquals(emptyList<Role>(), found.roles)
     }
 
     @Test
@@ -68,14 +68,14 @@ class UserRepositoryTest {
     // --- upsert ---
 
     @Test
-    fun `upsert creates a new user with CUSTOMER role and returns all fields`() = runTest {
+    fun `upsert creates a new user with no roles and returns all fields`() = runTest {
         val result = repository.upsert("GOOGLE", "sub-abc", "new@example.com")
 
         assertNotNull(result.user.id)
         assertEquals("new@example.com", result.user.email)
         assertEquals("GOOGLE", result.user.provider)
         assertEquals("sub-abc", result.user.providerId)
-        assertEquals(listOf("CUSTOMER"), result.user.userTypes)
+        assertEquals(emptyList<Role>(), result.user.roles)
         assertNotNull(result.user.createdAt)
         assertTrue(result.isNewUser)
     }
@@ -100,45 +100,44 @@ class UserRepositoryTest {
     // --- addRole / removeRole / getRoles ---
 
     @Test
-    fun `addRole adds a new role to the user`() = runTest {
-        val user = repository.upsert("GOOGLE", "sub-role", "r@example.com").user
+    fun `addRole grants a role to the user`() = runTest {
+        val user = repository.upsert("GOOGLE", "sub-cap", "r@example.com").user
 
         repository.addRole(user.id, Role.BUSINESS)
         val roles = repository.getRoles(user.id)
 
-        assertTrue(roles.containsAll(listOf("CUSTOMER", "BUSINESS")))
-        assertEquals(2, roles.size)
+        assertEquals(listOf(Role.BUSINESS), roles)
     }
 
     @Test
     fun `addRole is idempotent when role already exists`() = runTest {
         val user = repository.upsert("GOOGLE", "sub-idem", "i@example.com").user
 
-        repository.addRole(user.id, Role.CUSTOMER)
-        repository.addRole(user.id, Role.CUSTOMER)
+        repository.addRole(user.id, Role.BUSINESS)
+        repository.addRole(user.id, Role.BUSINESS)
         val roles = repository.getRoles(user.id)
 
         assertEquals(1, roles.size)
     }
 
     @Test
-    fun `removeRole removes an existing role when multiple roles exist`() = runTest {
+    fun `removeRole removes an existing role`() = runTest {
         val user = repository.upsert("GOOGLE", "sub-rem", "rem@example.com").user
         repository.addRole(user.id, Role.BUSINESS)
 
-        val removed = repository.removeRole(user.id, Role.CUSTOMER)
+        val removed = repository.removeRole(user.id, Role.BUSINESS)
 
         assertTrue(removed)
-        assertEquals(listOf("BUSINESS"), repository.getRoles(user.id))
+        assertEquals(emptyList<Role>(), repository.getRoles(user.id))
     }
 
     @Test
-    fun `removeRole returns false and does not delete when it is the only role`() = runTest {
-        val user = repository.upsert("GOOGLE", "sub-last", "last@example.com").user
+    fun `removeRole returns false when the user does not have it`() = runTest {
+        val user = repository.upsert("GOOGLE", "sub-none", "none@example.com").user
 
-        val removed = repository.removeRole(user.id, Role.CUSTOMER)
+        val removed = repository.removeRole(user.id, Role.BUSINESS)
 
         assertFalse(removed)
-        assertEquals(listOf("CUSTOMER"), repository.getRoles(user.id))
+        assertEquals(emptyList<Role>(), repository.getRoles(user.id))
     }
 }

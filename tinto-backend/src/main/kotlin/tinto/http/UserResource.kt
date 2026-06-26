@@ -4,10 +4,10 @@ import io.quarkus.security.Authenticated
 import jakarta.ws.rs.BadRequestException
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.DELETE
+import jakarta.ws.rs.GET
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.NotFoundException
 import jakarta.ws.rs.PATCH
-import jakarta.ws.rs.POST
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.PathParam
 import jakarta.ws.rs.Produces
@@ -24,9 +24,8 @@ import tinto.auth.AppleRevocationService
 import tinto.model.Role
 import java.util.UUID
 
-data class RoleRequest(val role: String)
 data class UpdateNameRequest(val name: String)
-data class UserResponse(val id: UUID, val email: String, val name: String?, val userTypes: List<String>)
+data class UserResponse(val id: UUID, val email: String, val name: String?, val roles: List<Role>)
 
 @Path("/users")
 @Authenticated
@@ -38,36 +37,16 @@ class UserResource(
     private val appleRevocationService: AppleRevocationService,
 ) {
 
-    @POST
-    @Path("/{userId}/roles")
-    @Consumes(MediaType.APPLICATION_JSON)
+    @GET
+    @Path("/{userId}")
     @Produces(MediaType.APPLICATION_JSON)
-    suspend fun addRole(
+    suspend fun getUser(
         @PathParam("userId") userId: UUID,
-        request: RoleRequest,
         @Context sc: SecurityContext,
     ): UserResponse {
         if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
-        val role = runCatching { Role.valueOf(request.role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: ${request.role}") }
-        userRepository.addRole(userId, role)
         val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.email, user.name, user.userTypes)
-    }
-
-    @DELETE
-    @Path("/{userId}/roles/{role}")
-    @Produces(MediaType.APPLICATION_JSON)
-    suspend fun removeRole(
-        @PathParam("userId") userId: UUID,
-        @PathParam("role") role: String,
-        @Context sc: SecurityContext,
-    ): UserResponse {
-        if (UUID.fromString(sc.userPrincipal.name) != userId) throw ForbiddenException()
-        val parsedRole = runCatching { Role.valueOf(role.uppercase()) }.getOrElse { throw BadRequestException("Unknown role: $role") }
-        val removed = userRepository.removeRole(userId, parsedRole)
-        if (!removed) throw BadRequestException("Cannot remove the only role")
-        val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.email, user.name, user.userTypes)
+        return UserResponse(user.id, user.email, user.name, user.roles)
     }
 
     @PATCH
@@ -85,7 +64,7 @@ class UserResource(
         if (trimmed.length > 100) throw BadRequestException("Name cannot exceed 100 characters")
         userRepository.updateName(userId, trimmed)
         val user = userRepository.findById(userId) ?: throw NotFoundException()
-        return UserResponse(user.id, user.email, user.name, user.userTypes)
+        return UserResponse(user.id, user.email, user.name, user.roles)
     }
 
     @DELETE

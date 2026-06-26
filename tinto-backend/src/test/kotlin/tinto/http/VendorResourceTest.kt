@@ -39,7 +39,7 @@ class VendorResourceTest {
         client.query("TRUNCATE TABLE vendors, users CASCADE").execute().awaitSuspending()
         client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'owner@test.com', 'dev', 'test-owner')")
             .execute(io.vertx.mutiny.sqlclient.Tuple.of(ownerId)).awaitSuspending()
-        client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'CUSTOMER'), ($1, 'BUSINESS')")
+        client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
             .execute(io.vertx.mutiny.sqlclient.Tuple.of(ownerId)).awaitSuspending()
 
         vendorRepository.save(ownerId, "The Daily Grind", latitude = 0.0, longitude = 0.0, country = "USA", address = "123 Main St, Santa Barbara, CA")

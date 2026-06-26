@@ -76,7 +76,7 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
             id: UUID(),
             email: "jane.doe@example.com",
             name: "Jane",
-            userTypes: [.customer, .business]
+            roles: [.business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
     }
@@ -93,7 +93,7 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
             id: UUID(),
             email: "jane.doe.apple@example.com",
             name: "Jane",
-            userTypes: [.customer, .business]
+            roles: [.business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
     }
@@ -110,7 +110,7 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
             id: UUID(),
             email: "jane.doe.apple@example.com",
             name: "Jane",
-            userTypes: [.customer, .business]
+            roles: [.business]
         )
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
     }

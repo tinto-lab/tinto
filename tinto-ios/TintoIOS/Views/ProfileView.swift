@@ -14,7 +14,7 @@ struct ProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @State private var profileViewModel: ProfileViewModel
-    @State private var roleToConfirm: User.UserType?
+    @State private var showBusinessSignup = false
     @State private var showDeleteConfirmation = false
     @State private var showNameEdit = false
     @AppStorage("colorScheme") private var colorSchemePreference = "system"
@@ -39,29 +39,20 @@ struct ProfileView: View {
         List {
             if let user = authViewModel.currentUser {
                 Section("Mode") {
-                    let types = user.userTypes
                     Picker("Mode", selection: Binding(
-                        get: { authViewModel.activeRole ?? .customer },
+                        get: { authViewModel.activeMode ?? .customer },
                         set: { selected in
-                            if types.contains(selected) {
-                                authViewModel.setActiveRole(selected)
+                            if selected == .business && !user.isBusiness {
+                                showBusinessSignup = true
                             } else {
-                                roleToConfirm = selected
+                                authViewModel.setActiveMode(selected)
                             }
                         }
                     )) {
-                        Text("Customer").tag(User.UserType.customer)
-                        Text("Owner").tag(User.UserType.business)
+                        Text("Customer").tag(UserMode.customer)
+                        Text("Owner").tag(UserMode.business)
                     }
                     .pickerStyle(.segmented)
-
-                    if profileViewModel.isLoading { ProgressView() }
-
-                    if let roleError = profileViewModel.error {
-                        Text(roleError)
-                            .font(.caption)
-                            .foregroundStyle(Color.secondary)
-                    }
                 }
 
                 Section("Account") {
@@ -97,26 +88,6 @@ struct ProfileView: View {
         .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle("Profile")
         .confirmationDialog(
-            "Add \(roleToConfirm?.displayName ?? "") role?",
-            isPresented: Binding(
-                get: { roleToConfirm != nil },
-                set: { if !$0 { roleToConfirm = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            if let role = roleToConfirm {
-                Button("Add \(role.displayName)") {
-                    roleToConfirm = nil
-                    Task { await profileViewModel.addRole(role, authViewModel: authViewModel) }
-                }
-            }
-            Button("Cancel", role: .cancel) { roleToConfirm = nil }
-        } message: {
-            if let role = roleToConfirm {
-                Text("You'll be able to use Tinto as a \(role.displayName).")
-            }
-        }
-        .confirmationDialog(
             "Delete Account?",
             isPresented: $showDeleteConfirmation,
             titleVisibility: .visible
@@ -136,6 +107,9 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showNameEdit) {
             NameEditSheet(profileViewModel: profileViewModel)
+        }
+        .sheet(isPresented: $showBusinessSignup) {
+            BusinessSignupView()
         }
     }
 
@@ -358,9 +332,9 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
         id: UUID(),
         email: "john.doe@example.com",
         name: "John",
-        userTypes: [.customer]
+        roles: []
     )
-    let _ = authVM.activeRole = .customer
+    let _ = authVM.activeMode = .customer
     let mockAPI = MockAPIClient()
     ProfileView(apiClient: mockAPI)
         .environment(authVM)
@@ -374,9 +348,9 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
         id: UUID(),
         email: "owner@coffeeshop.com",
         name: "Owner",
-        userTypes: [.customer, .business]
+        roles: [.business]
     )
-    let _ = authVM.activeRole = .business
+    let _ = authVM.activeMode = .business
     let mockAPI = MockAPIClient()
     ProfileView(apiClient: mockAPI)
         .environment(authVM)

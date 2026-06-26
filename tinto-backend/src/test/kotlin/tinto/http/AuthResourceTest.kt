@@ -9,7 +9,6 @@ import io.smallrye.mutiny.coroutines.awaitSuspending
 import io.vertx.mutiny.sqlclient.Pool
 import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
-import org.hamcrest.CoreMatchers.hasItem
 import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -59,7 +58,7 @@ class AuthResourceTest {
             .body("token", notNullValue())
             .body("userId", notNullValue())
             .body("email", org.hamcrest.CoreMatchers.equalTo("google@example.com"))
-            .body("userTypes", hasItem("CUSTOMER"))
+            .body("roles.size()", org.hamcrest.CoreMatchers.equalTo(0))
     }
 
     @Test
@@ -72,7 +71,7 @@ class AuthResourceTest {
             .statusCode(200)
             .body("token", notNullValue())
             .body("email", org.hamcrest.CoreMatchers.equalTo("apple@example.com"))
-            .body("userTypes", hasItem("CUSTOMER"))
+            .body("roles.size()", org.hamcrest.CoreMatchers.equalTo(0))
     }
 
     @Test

@@ -58,7 +58,6 @@ class DevDataSeeder(
             providerId = "dev-customer-1",
             email = "casey@example.com",
         ).user
-        userRepository.addRole(customer.id, Role.CUSTOMER)
         userRepository.updateName(customer.id, "Casey")
 
         vendorReviewRepository.create(dailyGrind.id, customer.id, "Casey", 5, "Best espresso in town, always a great vibe!")

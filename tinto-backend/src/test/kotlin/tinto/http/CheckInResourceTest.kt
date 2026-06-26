@@ -43,12 +43,14 @@ class CheckInResourceTest {
         pool.query("TRUNCATE TABLE users CASCADE").execute().awaitSuspending()
         for ((id, email, role) in listOf(
             Triple(ownerId,    "owner@ci.com",    "BUSINESS"),
-            Triple(customerId, "customer@ci.com", "CUSTOMER"),
+            Triple(customerId, "customer@ci.com", null),
         )) {
             pool.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES (\$1, \$2, 'dev', \$2)")
                 .execute(Tuple.of(id, email)).awaitSuspending()
-            pool.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES (\$1, \$2)")
-                .execute(Tuple.of(id, role)).awaitSuspending()
+            if (role != null) {
+                pool.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES (\$1, \$2)")
+                    .execute(Tuple.of(id, role)).awaitSuspending()
+            }
         }
         vendor = vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
         program = loyaltyProgramRepository.create(vendor.id, 5)

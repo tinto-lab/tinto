@@ -11,6 +11,7 @@ struct AppView: View {
     @Environment(AuthenticationViewModel.self) private var authViewModel
     @Environment(AppNavigationState.self) private var navigationState
     @Environment(AuthTokenStore.self) private var authTokenStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var expiryBannerDismissed = false
 
     private static let expiryWarningWindow: TimeInterval = 5 * 60 // 5 minutes
@@ -62,7 +63,7 @@ struct AppView: View {
     private var tabs: some View {
         @Bindable var navigationState = navigationState
         return TabView(selection: $navigationState.selectedTab) {
-            if authViewModel.activeRole == .business {
+            if authViewModel.activeMode == .business {
                 Tab("My Cafes", systemImage: "storefront", value: AppTab.cafeManagement) {
                     CafeManagementView()
                 }
@@ -72,11 +73,11 @@ struct AppView: View {
                 }
             }
 
-            if authViewModel.activeRole == .customer {
+            if authViewModel.activeMode == .customer {
                 Tab("Check-in", systemImage: "checkmark.seal", value: AppTab.scan) {
                     ScanView()
                 }
-            } else if authViewModel.activeRole == .business {
+            } else if authViewModel.activeMode == .business {
                 Tab("Check-in", systemImage: "checkmark.seal", value: AppTab.qrCode) {
                     QRCodeView()
                 }
@@ -84,6 +85,11 @@ struct AppView: View {
 
             Tab("Profile", systemImage: "person.circle", value: AppTab.profile) {
                 ProfileView()
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active && authViewModel.isAuthenticated {
+                Task { await authViewModel.refreshCurrentUser() }
             }
         }
         .onChange(of: authTokenStore.token) { _, newToken in
