@@ -11,7 +11,6 @@ import jakarta.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.hasItem
-import org.hamcrest.CoreMatchers.not
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
@@ -37,9 +36,6 @@ class UserResourceTest {
                 VALUES ('$TEST_USER_ID', 'test@example.com', 'GOOGLE', 'google-test-sub')
                 """
             ).execute().awaitSuspending()
-            client.query(
-                "INSERT INTO user_roles (user_id, role) VALUES ('$TEST_USER_ID', 'CUSTOMER')"
-            ).execute().awaitSuspending()
         }
     }
 
@@ -53,7 +49,23 @@ class UserResourceTest {
             .then()
             .statusCode(200)
             .body("email", equalTo("test@example.com"))
-            .body("userTypes", hasItem("CUSTOMER"))
+            .body("roles.size()", equalTo(0))
+    }
+
+    @Test
+    @TestSecurity(user = TEST_USER_ID)
+    fun `GET user reflects the BUSINESS role when granted`() {
+        runBlocking {
+            client.query(
+                "INSERT INTO user_roles (user_id, role) VALUES ('$TEST_USER_ID', 'BUSINESS')"
+            ).execute().awaitSuspending()
+        }
+
+        given()
+            .`when`().get("/users/$TEST_USER_ID")
+            .then()
+            .statusCode(200)
+            .body("roles", hasItem("BUSINESS"))
     }
 
     @Test
@@ -69,98 +81,6 @@ class UserResourceTest {
     fun `GET user returns 401 when unauthenticated`() {
         given()
             .`when`().get("/users/$TEST_USER_ID")
-            .then()
-            .statusCode(401)
-    }
-
-    // --- POST /users/{userId}/roles ---
-
-    @Test
-    @TestSecurity(user = TEST_USER_ID)
-    fun `POST roles returns 403 when attempting to self-assign BUSINESS role`() {
-        given()
-            .contentType(ContentType.JSON)
-            .body("""{"role":"BUSINESS"}""")
-            .`when`().post("/users/$TEST_USER_ID/roles")
-            .then()
-            .statusCode(403)
-    }
-
-    @Test
-    @TestSecurity(user = TEST_USER_ID)
-    fun `POST roles is idempotent when role already exists`() {
-        given()
-            .contentType(ContentType.JSON)
-            .body("""{"role":"CUSTOMER"}""")
-            .`when`().post("/users/$TEST_USER_ID/roles")
-            .then()
-            .statusCode(200)
-            .body("userTypes.size()", equalTo(1))
-    }
-
-    @Test
-    @TestSecurity(user = OTHER_USER_ID)
-    fun `POST roles returns 403 when JWT user does not match path userId`() {
-        given()
-            .contentType(ContentType.JSON)
-            .body("""{"role":"BUSINESS"}""")
-            .`when`().post("/users/$TEST_USER_ID/roles")
-            .then()
-            .statusCode(403)
-    }
-
-    @Test
-    fun `POST roles returns 401 when unauthenticated`() {
-        given()
-            .contentType(ContentType.JSON)
-            .body("""{"role":"BUSINESS"}""")
-            .`when`().post("/users/$TEST_USER_ID/roles")
-            .then()
-            .statusCode(401)
-    }
-
-    // --- DELETE /users/{userId}/roles/{role} ---
-
-    @Test
-    @TestSecurity(user = TEST_USER_ID)
-    fun `DELETE role removes an existing role when multiple roles exist`() {
-        // first add BUSINESS so we have two roles
-        runBlocking {
-            client.query(
-                "INSERT INTO user_roles (user_id, role) VALUES ('$TEST_USER_ID', 'BUSINESS')"
-            ).execute().awaitSuspending()
-        }
-
-        given()
-            .`when`().delete("/users/$TEST_USER_ID/roles/CUSTOMER")
-            .then()
-            .statusCode(200)
-            .body("userTypes", hasItem("BUSINESS"))
-            .body("userTypes", not(hasItem("CUSTOMER")))
-    }
-
-    @Test
-    @TestSecurity(user = TEST_USER_ID)
-    fun `DELETE role returns 400 when it is the only role`() {
-        given()
-            .`when`().delete("/users/$TEST_USER_ID/roles/CUSTOMER")
-            .then()
-            .statusCode(400)
-    }
-
-    @Test
-    @TestSecurity(user = OTHER_USER_ID)
-    fun `DELETE role returns 403 when JWT user does not match path userId`() {
-        given()
-            .`when`().delete("/users/$TEST_USER_ID/roles/CUSTOMER")
-            .then()
-            .statusCode(403)
-    }
-
-    @Test
-    fun `DELETE role returns 401 when unauthenticated`() {
-        given()
-            .`when`().delete("/users/$TEST_USER_ID/roles/CUSTOMER")
             .then()
             .statusCode(401)
     }

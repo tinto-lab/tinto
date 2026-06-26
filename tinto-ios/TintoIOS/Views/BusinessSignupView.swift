@@ -206,7 +206,7 @@ private struct MailComposeView: UIViewControllerRepresentable {
         id: UUID(),
         email: "jane@example.com",
         name: "Jane",
-        userTypes: [.customer]
+        roles: []
     )
     return BusinessSignupView()
         .environment(authVM)

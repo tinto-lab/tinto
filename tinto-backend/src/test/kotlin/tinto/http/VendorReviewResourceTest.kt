@@ -44,8 +44,6 @@ class VendorReviewResourceTest {
 
         client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'customer@test.com', 'dev', 'dev-customer')")
             .execute(Tuple.of(UUID.fromString(CUSTOMER_ID))).awaitSuspending()
-        client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'CUSTOMER')")
-            .execute(Tuple.of(UUID.fromString(CUSTOMER_ID))).awaitSuspending()
 
         client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'owner@test.com', 'dev', 'dev-owner')")
             .execute(Tuple.of(UUID.fromString(OWNER_ID))).awaitSuspending()

@@ -63,7 +63,7 @@ struct AppView: View {
     private var tabs: some View {
         @Bindable var navigationState = navigationState
         return TabView(selection: $navigationState.selectedTab) {
-            if authViewModel.activeRole == .business {
+            if authViewModel.activeMode == .business {
                 Tab("My Cafes", systemImage: "storefront", value: AppTab.cafeManagement) {
                     CafeManagementView()
                 }
@@ -73,11 +73,11 @@ struct AppView: View {
                 }
             }
 
-            if authViewModel.activeRole == .customer {
+            if authViewModel.activeMode == .customer {
                 Tab("Check-in", systemImage: "checkmark.seal", value: AppTab.scan) {
                     ScanView()
                 }
-            } else if authViewModel.activeRole == .business {
+            } else if authViewModel.activeMode == .business {
                 Tab("Check-in", systemImage: "checkmark.seal", value: AppTab.qrCode) {
                     QRCodeView()
                 }

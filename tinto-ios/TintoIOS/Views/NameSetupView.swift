@@ -129,7 +129,7 @@ struct NameSetupView: View {
         id: UUID(),
         email: "new@example.com",
         name: nil,
-        userTypes: [.customer]
+        roles: []
     )
     NameSetupView()
         .environment(authVM)

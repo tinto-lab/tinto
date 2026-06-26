@@ -39,19 +39,18 @@ struct ProfileView: View {
         List {
             if let user = authViewModel.currentUser {
                 Section("Mode") {
-                    let types = user.userTypes
                     Picker("Mode", selection: Binding(
-                        get: { authViewModel.activeRole ?? .customer },
+                        get: { authViewModel.activeMode ?? .customer },
                         set: { selected in
-                            if types.contains(selected) {
-                                authViewModel.setActiveRole(selected)
-                            } else if selected == .business {
+                            if selected == .business && !user.isBusiness {
                                 showBusinessSignup = true
+                            } else {
+                                authViewModel.setActiveMode(selected)
                             }
                         }
                     )) {
-                        Text("Customer").tag(User.UserType.customer)
-                        Text("Owner").tag(User.UserType.business)
+                        Text("Customer").tag(UserMode.customer)
+                        Text("Owner").tag(UserMode.business)
                     }
                     .pickerStyle(.segmented)
                 }
@@ -333,9 +332,9 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
         id: UUID(),
         email: "john.doe@example.com",
         name: "John",
-        userTypes: [.customer]
+        roles: []
     )
-    let _ = authVM.activeRole = .customer
+    let _ = authVM.activeMode = .customer
     let mockAPI = MockAPIClient()
     ProfileView(apiClient: mockAPI)
         .environment(authVM)
@@ -349,9 +348,9 @@ private struct GoogleSignInButtonStyle: ButtonStyle {
         id: UUID(),
         email: "owner@coffeeshop.com",
         name: "Owner",
-        userTypes: [.customer, .business]
+        roles: [.business]
     )
-    let _ = authVM.activeRole = .business
+    let _ = authVM.activeMode = .business
     let mockAPI = MockAPIClient()
     ProfileView(apiClient: mockAPI)
         .environment(authVM)

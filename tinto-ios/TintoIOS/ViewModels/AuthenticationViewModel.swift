@@ -15,7 +15,7 @@ class AuthenticationViewModel {
     var isLoading = false
     var errorMessage: String?
     var isNewUser = false
-    var activeRole: User.UserType?
+    var activeMode: UserMode?
 
     var isAuthenticated: Bool {
         currentUser != nil
@@ -27,7 +27,7 @@ class AuthenticationViewModel {
 
     private let authService: AuthenticationServiceProtocol
     private let userDefaultsKey = "currentUser"
-    private let activeRoleKey = "activeRole"
+    private let activeModeKey = "activeMode"
     private let loginProviderKey = "loginProvider"
 
     var loginProvider: String? {
@@ -37,7 +37,7 @@ class AuthenticationViewModel {
     init(authService: AuthenticationServiceProtocol = AuthenticationService()) {
         self.authService = authService
         loadSavedUser()
-        loadActiveRole()
+        loadActiveMode()
     }
 
     // MARK: - Sign In / Sign Up
@@ -53,9 +53,9 @@ class AuthenticationViewModel {
             isNewUser = result.isNewUser
             saveUser(result.user)
             UserDefaults.standard.set("google", forKey: loginProviderKey)
-            if activeRole == nil || !result.user.userTypes.contains(activeRole!) {
-                activeRole = result.user.userTypes.first
-                saveActiveRole()
+            if activeMode == nil || (activeMode == .business && !result.user.isBusiness) {
+                activeMode = .customer
+                saveActiveMode()
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -76,9 +76,9 @@ class AuthenticationViewModel {
             isNewUser = result.isNewUser
             saveUser(result.user)
             UserDefaults.standard.set("apple", forKey: loginProviderKey)
-            if activeRole == nil || !result.user.userTypes.contains(activeRole!) {
-                activeRole = result.user.userTypes.first
-                saveActiveRole()
+            if activeMode == nil || (activeMode == .business && !result.user.isBusiness) {
+                activeMode = .customer
+                saveActiveMode()
             }
         } catch {
             if let authError = error as? AuthenticationError, case .cancelled = authError {
@@ -101,9 +101,9 @@ class AuthenticationViewModel {
         isNewUser = result.isNewUser
         saveUser(result.user)
         UserDefaults.standard.set("apple", forKey: loginProviderKey)
-        if activeRole == nil || !result.user.userTypes.contains(activeRole!) {
-            activeRole = result.user.userTypes.first
-            saveActiveRole()
+        if activeMode == nil || (activeMode == .business && !result.user.isBusiness) {
+            activeMode = .customer
+            saveActiveMode()
         }
     }
 
@@ -113,9 +113,9 @@ class AuthenticationViewModel {
     func signOut() {
         authService.signOut()
         currentUser = nil
-        activeRole = nil
+        activeMode = nil
         clearSavedUser()
-        UserDefaults.standard.removeObject(forKey: activeRoleKey)
+        UserDefaults.standard.removeObject(forKey: activeModeKey)
         UserDefaults.standard.removeObject(forKey: loginProviderKey)
     }
 
@@ -177,15 +177,15 @@ class AuthenticationViewModel {
     func updateUser(_ user: User) {
         currentUser = user
         saveUser(user)
-        if let active = activeRole, !user.userTypes.contains(active) {
-            activeRole = user.userTypes.first
-            saveActiveRole()
+        if activeMode == .business && !user.isBusiness {
+            activeMode = .customer
+            saveActiveMode()
         }
     }
 
-    func setActiveRole(_ role: User.UserType) {
-        activeRole = role
-        saveActiveRole()
+    func setActiveMode(_ mode: UserMode) {
+        activeMode = mode
+        saveActiveMode()
     }
 
     // MARK: - Persistence
@@ -207,16 +207,16 @@ class AuthenticationViewModel {
         UserDefaults.standard.removeObject(forKey: userDefaultsKey)
     }
 
-    private func saveActiveRole() {
-        UserDefaults.standard.set(activeRole?.rawValue, forKey: activeRoleKey)
+    private func saveActiveMode() {
+        UserDefaults.standard.set(activeMode?.rawValue, forKey: activeModeKey)
     }
 
-    private func loadActiveRole() {
-        if let raw = UserDefaults.standard.string(forKey: activeRoleKey),
-           let role = User.UserType(rawValue: raw) {
-            activeRole = role
+    private func loadActiveMode() {
+        if let raw = UserDefaults.standard.string(forKey: activeModeKey),
+           let mode = UserMode(rawValue: raw) {
+            activeMode = mode
         } else {
-            activeRole = currentUser?.userTypes.first
+            activeMode = .customer
         }
     }
 }

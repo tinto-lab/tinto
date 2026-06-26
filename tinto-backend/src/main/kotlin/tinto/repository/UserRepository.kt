@@ -16,11 +16,11 @@ class UserRepository(
     private val client: Pool
 ) {
 
-    suspend fun getRoles(userId: UUID, txClient: SqlClient? = null): List<String> {
+    suspend fun getRoles(userId: UUID, txClient: SqlClient? = null): List<Role> {
         val rows = (txClient ?: client).preparedQuery(
             "SELECT role FROM user_roles WHERE user_id = $1"
         ).execute(Tuple.of(userId)).awaitSuspending()
-        return rows.map { it.getString("role") }
+        return rows.map { Role.valueOf(it.getString("role")) }
     }
 
     suspend fun findByProviderId(provider: String, providerId: String, txClient: SqlClient? = null): User? {
@@ -35,7 +35,7 @@ class UserRepository(
             name = row.getString("name"),
             provider = row.getString("provider"),
             providerId = row.getString("provider_id"),
-            userTypes = getRoles(userId, txClient),
+            roles = getRoles(userId, txClient),
             createdAt = row.getOffsetDateTime("created_at"),
         )
     }
@@ -52,7 +52,7 @@ class UserRepository(
             name = row.getString("name"),
             provider = row.getString("provider"),
             providerId = row.getString("provider_id"),
-            userTypes = getRoles(userId, txClient),
+            roles = getRoles(userId, txClient),
             createdAt = row.getOffsetDateTime("created_at"),
         )
     }
@@ -68,7 +68,7 @@ class UserRepository(
             name = row.getString("name"),
             provider = row.getString("provider"),
             providerId = row.getString("provider_id"),
-            userTypes = getRoles(id, txClient),
+            roles = getRoles(id, txClient),
             createdAt = row.getOffsetDateTime("created_at"),
         )
     }
@@ -94,42 +94,24 @@ class UserRepository(
                 val userId = row.getUUID("id")
                 val isNewUser = row.getBoolean("is_new_user")
 
-                if (isNewUser) {
-                    conn.preparedQuery(
-                        "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)"
-                    ).execute(Tuple.of(userId, Role.CUSTOMER.name))
-                    .map {
-                        UpsertResult(
-                            user = User(
-                                id = userId,
-                                email = row.getString("email"),
-                                name = row.getString("name"),
-                                provider = row.getString("provider"),
-                                providerId = row.getString("provider_id"),
-                                userTypes = listOf(Role.CUSTOMER.name),
-                                createdAt = row.getOffsetDateTime("created_at"),
-                            ),
-                            isNewUser = true,
-                        )
-                    }
-                } else {
-                    conn.preparedQuery(
-                        "SELECT role FROM user_roles WHERE user_id = $1"
-                    ).execute(Tuple.of(userId))
-                    .map { roleRows ->
-                        UpsertResult(
-                            user = User(
-                                id = userId,
-                                email = row.getString("email"),
-                                name = row.getString("name"),
-                                provider = row.getString("provider"),
-                                providerId = row.getString("provider_id"),
-                                userTypes = roleRows.map { it.getString("role") },
-                                createdAt = row.getOffsetDateTime("created_at"),
-                            ),
-                            isNewUser = false,
-                        )
-                    }
+                // A brand-new account simply has no role rows yet, so the
+                // same query handles both cases (customer is the implicit baseline).
+                conn.preparedQuery(
+                    "SELECT role FROM user_roles WHERE user_id = $1"
+                ).execute(Tuple.of(userId))
+                .map { roleRows ->
+                    UpsertResult(
+                        user = User(
+                            id = userId,
+                            email = row.getString("email"),
+                            name = row.getString("name"),
+                            provider = row.getString("provider"),
+                            providerId = row.getString("provider_id"),
+                            roles = roleRows.map { Role.valueOf(it.getString("role")) },
+                            createdAt = row.getOffsetDateTime("created_at"),
+                        ),
+                        isNewUser = isNewUser,
+                    )
                 }
             }
         }.awaitSuspending()
@@ -143,12 +125,7 @@ class UserRepository(
 
     suspend fun removeRole(userId: UUID, role: Role, txClient: SqlClient? = null): Boolean {
         val rows = (txClient ?: client).preparedQuery(
-            """
-            DELETE FROM user_roles
-            WHERE user_id = $1 AND role = $2
-              AND (SELECT COUNT(*) FROM user_roles WHERE user_id = $1) > 1
-            RETURNING user_id
-            """.trimIndent()
+            "DELETE FROM user_roles WHERE user_id = $1 AND role = $2 RETURNING user_id"
         ).execute(Tuple.of(userId, role.name)).awaitSuspending()
         return rows.rowCount() > 0
     }

@@ -6,6 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
+import tinto.model.Role
 import tinto.repository.UpsertResult
 import tinto.repository.UserRepository
 import java.time.Duration
@@ -16,7 +17,7 @@ data class AuthResponse(
     val userId: String,
     val email: String,
     val name: String?,
-    val userTypes: List<String>,
+    val roles: List<Role>,
     @get:JsonProperty("isNewUser") val isNewUser: Boolean,
 )
 
@@ -60,7 +61,7 @@ class AuthService(
             userId = result.user.id.toString(),
             email = result.user.email,
             name = result.user.name,
-            userTypes = result.user.userTypes,
+            roles = result.user.roles,
             isNewUser = result.isNewUser,
         )
     }

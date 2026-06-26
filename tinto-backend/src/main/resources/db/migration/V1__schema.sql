@@ -7,9 +7,12 @@ CREATE TABLE users (
     UNIQUE (provider, provider_id)
 );
 
+-- Every user is implicitly a customer. This table records only elevated
+-- roles (e.g. BUSINESS), granted via approval. Absence of a row means
+-- the user has just the baseline customer experience.
 CREATE TABLE user_roles (
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role    TEXT NOT NULL,
+    user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('BUSINESS')),
     PRIMARY KEY (user_id, role)
 );
 
