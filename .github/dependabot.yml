@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # Backend — Gradle dependencies (Quarkus, Kotlin, etc.)
+  - package-ecosystem: "gradle"
+    directory: "/tinto-backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      gradle-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # iOS — Swift Package Manager dependencies (GoogleSignIn, etc.)
+  - package-ecosystem: "swift"
+    directory: "/tinto-ios"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      swift-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
