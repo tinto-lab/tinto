@@ -86,6 +86,10 @@ struct AppView: View {
             Tab("Profile", systemImage: "person.circle", value: AppTab.profile) {
                 ProfileView()
             }
+            
+            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
+                SettingsView()
+            }
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active && authViewModel.isAuthenticated {

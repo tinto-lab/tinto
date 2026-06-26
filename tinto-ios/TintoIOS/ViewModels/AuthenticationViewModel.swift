@@ -58,7 +58,7 @@ class AuthenticationViewModel {
                 saveActiveMode()
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userFacingMessage
             print("Google Sign In failed: \(error)")
         }
 
@@ -86,7 +86,7 @@ class AuthenticationViewModel {
             } else if let appleError = error as? ASAuthorizationError, appleError.code == .canceled {
                 // Ignore cancellation
             } else {
-                errorMessage = error.localizedDescription
+                errorMessage = error.userFacingMessage
             }
             print("Apple Sign In failed: \(error)")
         }

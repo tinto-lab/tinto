@@ -17,7 +17,6 @@ struct ProfileView: View {
     @State private var showBusinessSignup = false
     @State private var showDeleteConfirmation = false
     @State private var showNameEdit = false
-    @AppStorage("colorScheme") private var colorSchemePreference = "system"
 
     init(apiClient: APIClientProtocol = APIClient.shared) {
         self._profileViewModel = State(initialValue: ProfileViewModel(apiClient: apiClient))
@@ -63,15 +62,6 @@ struct ProfileView: View {
                             .foregroundStyle(Color.claudeInk)
                     }
                     LabeledContent("Email", value: user.email)
-                }
-
-                Section("Appearance") {
-                    Picker("Theme", selection: $colorSchemePreference) {
-                        Text("System").tag("system")
-                        Text("Light").tag("light")
-                        Text("Dark").tag("dark")
-                    }
-                    .pickerStyle(.segmented)
                 }
             }
 
@@ -228,7 +218,7 @@ struct ProfileView: View {
                 do {
                     try await authViewModel.signInWithAppleToken(idToken: identityTokenString)
                 } catch {
-                    authViewModel.errorMessage = error.localizedDescription
+                    authViewModel.errorMessage = error.userFacingMessage
                 }
                 authViewModel.isLoading = false
             }
