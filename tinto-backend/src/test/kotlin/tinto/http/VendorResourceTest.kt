@@ -42,9 +42,12 @@ class VendorResourceTest {
         client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
             .execute(io.vertx.mutiny.sqlclient.Tuple.of(ownerId)).awaitSuspending()
 
-        vendorRepository.save(ownerId, "The Daily Grind", latitude = 0.0, longitude = 0.0, country = "USA", address = "123 Main St, Santa Barbara, CA")
-        vendorRepository.save(ownerId, "Cafe Blossom", latitude = 0.0, longitude = 0.0, country = "Netherlands", address = "Den Haag")
-        vendorRepository.save(ownerId, "Bean Scene", latitude = 0.0, longitude = 0.0, country = "USA", address = "456 Oak Ave, Los Angeles, CA")
+        val dg = vendorRepository.save("The Daily Grind", latitude = 0.0, longitude = 0.0, country = "USA", address = "123 Main St, Santa Barbara, CA")
+        vendorRepository.addOwner(dg.id, ownerId)
+        val cb = vendorRepository.save("Cafe Blossom", latitude = 0.0, longitude = 0.0, country = "Netherlands", address = "Den Haag")
+        vendorRepository.addOwner(cb.id, ownerId)
+        val bs = vendorRepository.save("Bean Scene", latitude = 0.0, longitude = 0.0, country = "USA", address = "456 Oak Ave, Los Angeles, CA")
+        vendorRepository.addOwner(bs.id, ownerId)
     }
 
     @Test
@@ -126,7 +129,6 @@ class VendorResourceTest {
             .then()
             .statusCode(200)
             .body("name", equalTo("New Cafe"))
-            .body("ownerId", equalTo("00000000-0000-0000-0000-000000000099"))
     }
 
     // --- GET /vendors/mine ---
@@ -148,7 +150,8 @@ class VendorResourceTest {
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
             client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
                 .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
-            vendorRepository.save(otherOwnerId, "Other Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+            val other = vendorRepository.save("Other Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+            vendorRepository.addOwner(other.id, otherOwnerId)
         }
 
         given()
@@ -156,7 +159,6 @@ class VendorResourceTest {
             .then()
             .statusCode(200)
             .body("$.size()", `is`(3))
-            .body("[0].ownerId", equalTo("00000000-0000-0000-0000-000000000099"))
     }
 
     // --- GET /vendors/{id}/qr-token ---

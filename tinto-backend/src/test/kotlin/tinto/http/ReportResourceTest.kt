@@ -39,9 +39,9 @@ class ReportResourceTest {
         insertUser(ownerId, "owner@test.com", "owner", "BUSINESS")
         insertUser(reviewerId, "reviewer@test.com", "reviewer", null)
         insertUser(reporterId, "reporter@test.com", "reporter", null)
-        vendorId = vendorRepository.save(
-            ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St"
-        ).id
+        val vendor = vendorRepository.save("Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+        vendorRepository.addOwner(vendor.id, ownerId)
+        vendorId = vendor.id
     }
 
     private suspend fun insertUser(id: UUID, email: String, providerId: String, role: String?) {

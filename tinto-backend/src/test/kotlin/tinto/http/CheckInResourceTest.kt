@@ -52,7 +52,8 @@ class CheckInResourceTest {
                     .execute(Tuple.of(id, role)).awaitSuspending()
             }
         }
-        vendor = vendorRepository.save(ownerId, "Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+        vendor = vendorRepository.save("Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+        vendorRepository.addOwner(vendor.id, ownerId)
         program = loyaltyProgramRepository.create(vendor.id, 5)
     }
 

@@ -50,8 +50,7 @@ class ReportResource(
             }
             ReportableType.PHOTO -> {
                 val photo = vendorPhotoRepository.findById(body.contentId) ?: throw contentNotFound()
-                val vendor = vendorRepository.findById(photo.vendorId) ?: throw contentNotFound()
-                if (vendor.ownerId == reporterId) {
+                if (vendorRepository.isOwner(photo.vendorId, reporterId)) {
                     throw cannotReportOwnContent()
                 }
             }

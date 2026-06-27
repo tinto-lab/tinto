@@ -50,10 +50,9 @@ class VendorReviewResourceTest {
         client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
             .execute(Tuple.of(UUID.fromString(OWNER_ID))).awaitSuspending()
 
-        vendorId = vendorRepository.save(
-            UUID.fromString(OWNER_ID), "Test Cafe",
-            latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St"
-        ).id
+        val vendor = vendorRepository.save("Test Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+        vendorRepository.addOwner(vendor.id, UUID.fromString(OWNER_ID))
+        vendorId = vendor.id
     }
 
     // --- GET /vendors/{vendorId}/reviews ---

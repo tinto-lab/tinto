@@ -40,8 +40,7 @@ class LoyaltyResource(
         body: CreateProgramRequest,
     ): LoyaltyProgram {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(body.vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(body.vendorId, userId)) throw ForbiddenException()
         return loyaltyProgramRepository.create(body.vendorId, body.goalCount)
     }
 
@@ -101,8 +100,7 @@ class LoyaltyResource(
     ): LoyaltyProgram {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val program = loyaltyProgramRepository.findById(programId) ?: throw NotFoundException()
-        val vendor = vendorRepository.findById(program.vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(program.vendorId, userId)) throw ForbiddenException()
         return loyaltyProgramRepository.setActive(programId, body.active) ?: throw NotFoundException()
     }
 
@@ -115,8 +113,7 @@ class LoyaltyResource(
         @Context sc: SecurityContext,
     ): List<LoyaltyProgram> {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(vendorId, userId)) throw ForbiddenException()
         return loyaltyProgramRepository.findAllByVendor(vendorId)
     }
 
@@ -130,8 +127,7 @@ class LoyaltyResource(
     ): ProgramStats {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val program = loyaltyProgramRepository.findById(programId) ?: throw NotFoundException()
-        val vendor = vendorRepository.findById(program.vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(program.vendorId, userId)) throw ForbiddenException()
         return loyaltyCardRepository.countByVendorAndProgram(program.vendorId, programId)
     }
 }

@@ -5,7 +5,6 @@ import java.util.UUID
 
 data class Vendor(
     val id: UUID,
-    val ownerId: UUID,
     val name: String,
     val instagramUrl: String?,
     val email: String?,
