@@ -87,7 +87,7 @@ struct AppView: View {
                 ProfileView()
             }
             
-            Tab("More", systemImage: "ellipsis.circle", value: AppTab.more) {
+            Tab("More", systemImage: "ellipsis", value: AppTab.more) {
                 MoreView()
             }
         }
