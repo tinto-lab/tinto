@@ -64,7 +64,7 @@ struct AppView: View {
         @Bindable var navigationState = navigationState
         return TabView(selection: $navigationState.selectedTab) {
             if authViewModel.activeMode == .business {
-                Tab("My Cafes", systemImage: "storefront", value: AppTab.cafeManagement) {
+                Tab("My Cafes", systemImage: "mug", value: AppTab.cafeManagement) {
                     CafeManagementView()
                 }
             } else {
@@ -157,9 +157,24 @@ private struct SessionExpiryBanner: View {
     }
 }
 
-#Preview {
+#Preview("Customer") {
     AppView()
         .environment(AuthenticationViewModel())
+        .environment(AppNavigationState())
+        .environment(AuthTokenStore.shared)
+}
+
+#Preview("Business Owner") {
+    let authVM = AuthenticationViewModel()
+    authVM.currentUser = User(
+        id: UUID(),
+        email: "owner@example.com",
+        name: "Alex Owner",
+        roles: [.business]
+    )
+    authVM.activeMode = .business
+    return AppView()
+        .environment(authVM)
         .environment(AppNavigationState())
         .environment(AuthTokenStore.shared)
 }

@@ -12,9 +12,13 @@ struct MoreView: View {
     @Environment(\.openURL) private var openURL
     @State private var showMailComposer = false
     @State private var showNoMailAlert = false
+    @State private var showPrivacy = false
+    @State private var showTerms = false
 
     private static let supportEmail = "wwang107@gmail.com"
     private static let mailSubject = "Tinto Support"
+    private static let privacyURL = URL(string: "https://wwang107.github.io/tinto-privacy/")!
+    private static let termsURL = URL(string: "https://wwang107.github.io/tinto-privacy/support")!
 
     var body: some View {
         NavigationStack {
@@ -37,6 +41,16 @@ struct MoreView: View {
                     Label("Help & Support", systemImage: "questionmark.circle")
                         .foregroundStyle(Color.claudeInk)
                 }
+
+                Button { showPrivacy = true } label: {
+                    Label("Privacy Policy", systemImage: "doc.text")
+                        .foregroundStyle(Color.claudeInk)
+                }
+
+                Button { showTerms = true } label: {
+                    Label("Terms of Service", systemImage: "doc.plaintext")
+                        .foregroundStyle(Color.claudeInk)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Color.claudeBackground.ignoresSafeArea())
@@ -48,6 +62,12 @@ struct MoreView: View {
                 subject: Self.mailSubject,
                 body: ""
             ) { _ in showMailComposer = false }
+        }
+        .sheet(isPresented: $showPrivacy) {
+            SafariView(url: Self.privacyURL)
+        }
+        .sheet(isPresented: $showTerms) {
+            SafariView(url: Self.termsURL)
         }
         .alert("No email account", isPresented: $showNoMailAlert) {
             Button("OK", role: .cancel) {}
