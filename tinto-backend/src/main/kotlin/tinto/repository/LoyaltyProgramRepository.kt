@@ -20,12 +20,13 @@ class LoyaltyProgramRepository(
         goalCount = row.getInteger("goal_count"),
         active = row.getBoolean("is_active"),
         createdAt = row.getOffsetDateTime("created_at"),
+        staticQrCooldownHours = row.getInteger("static_qr_cooldown_hours"),
     )
 
-    suspend fun create(vendorId: UUID, goalCount: Int, txClient: SqlClient? = null): LoyaltyProgram {
+    suspend fun create(vendorId: UUID, goalCount: Int, staticQrCooldownHours: Int = 0, txClient: SqlClient? = null): LoyaltyProgram {
         val rows = (txClient ?: client).preparedQuery(
-            "INSERT INTO loyalty_programs (vendor_id, goal_count) VALUES ($1, $2) RETURNING *"
-        ).execute(Tuple.of(vendorId, goalCount)).awaitSuspending()
+            "INSERT INTO loyalty_programs (vendor_id, goal_count, static_qr_cooldown_hours) VALUES ($1, $2, $3) RETURNING *"
+        ).execute(Tuple.of(vendorId, goalCount, staticQrCooldownHours)).awaitSuspending()
         return rowToProgram(rows.first())
     }
 
@@ -54,6 +55,13 @@ class LoyaltyProgramRepository(
         val rows = (txClient ?: client).preparedQuery(
             "UPDATE loyalty_programs SET is_active = $2 WHERE id = $1 RETURNING *"
         ).execute(Tuple.of(programId, isActive)).awaitSuspending()
+        return rows.firstOrNull()?.let { rowToProgram(it) }
+    }
+
+    suspend fun setCooldown(programId: UUID, cooldownHours: Int, txClient: SqlClient? = null): LoyaltyProgram? {
+        val rows = (txClient ?: client).preparedQuery(
+            "UPDATE loyalty_programs SET static_qr_cooldown_hours = \$2 WHERE id = \$1 RETURNING *"
+        ).execute(Tuple.of(programId, cooldownHours)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToProgram(it) }
     }
 }

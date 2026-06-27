@@ -157,6 +157,8 @@ struct CheckInSheetView: View {
 enum CheckInError: LocalizedError {
     case invalidToken
     case invalidSignature
+    case staleStaticQr
+    case checkInCooldown
     case server(String)
     case failed
 
@@ -164,6 +166,8 @@ enum CheckInError: LocalizedError {
         switch self {
         case .invalidToken: return "The QR code does not contain a valid token."
         case .invalidSignature: return "QR code signature is invalid."
+        case .staleStaticQr: return "This QR code is no longer valid. Please ask the barista for the current code."
+        case .checkInCooldown: return "You've already checked in recently. Please wait before trying again."
         case .server(let message): return message
         case .failed: return "Check-in failed. Please try again."
         }
@@ -303,7 +307,11 @@ struct ScanView: View {
         do {
             _ = try await apiClient.post(url, json: json)
         } catch let error as APIClient.APIError {
-            throw CheckInError.server(error.message)
+            switch error.statusCode {
+            case 410: throw CheckInError.staleStaticQr
+            case 429: throw CheckInError.checkInCooldown
+            default:  throw CheckInError.server(error.message)
+            }
         }
     }
 

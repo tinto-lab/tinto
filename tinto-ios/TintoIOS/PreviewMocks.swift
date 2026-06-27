@@ -147,7 +147,8 @@ struct PreviewMocks {
             email: "hello@dailygrind.com",
             phoneNumber: "+1 234 567 8900",
             location: Cafe.Location(latitude: 37.7749, longitude: -122.4194),
-            hasActiveLoyaltyProgram: true
+            hasActiveLoyaltyProgram: true,
+            staticQrEnabled: false
         )
     }
 
@@ -212,7 +213,8 @@ struct PreviewMocks {
                 cafeId: sampleCafeId,
                 goalCount: 5,
                 active: true,
-                createdAt: Calendar.current.date(byAdding: .month, value: -2, to: .now)!
+                createdAt: Calendar.current.date(byAdding: .month, value: -2, to: .now)!,
+                staticQrCooldownHours: 0
             )
         ]
     }

@@ -25,11 +25,13 @@ class VendorRepository(
         address = row.getString("address"),
         createdAt = row.getOffsetDateTime("created_at"),
         hasActiveLoyaltyProgram = row.getBoolean("has_active_loyalty_program"),
+        staticQrEnabled = row.getBoolean("static_qr_enabled"),
     )
 
     private val selectWithLoyalty = """
         SELECT v.id, v.name, v.instagram_url, v.email, v.phone_number,
                v.latitude, v.longitude, v.country, v.address, v.created_at,
+               v.static_qr_enabled,
                EXISTS(SELECT 1 FROM loyalty_programs lp WHERE lp.vendor_id = v.id AND lp.is_active = true) AS has_active_loyalty_program
         FROM vendors v
     """.trimIndent()
@@ -118,6 +120,16 @@ class VendorRepository(
         val rows = client.preparedQuery(
             "$selectWithLoyalty WHERE v.id = \$1"
         ).execute(Tuple.of(id)).awaitSuspending()
+        return rows.firstOrNull()?.let { rowToVendor(it) }
+    }
+
+    suspend fun setStaticQrEnabled(id: UUID, enabled: Boolean): Vendor? {
+        val rows = client.preparedQuery(
+            """
+            UPDATE vendors SET static_qr_enabled = $2 WHERE id = $1
+            RETURNING *, false AS has_active_loyalty_program
+            """.trimIndent()
+        ).execute(Tuple.of(id, enabled)).awaitSuspending()
         return rows.firstOrNull()?.let { rowToVendor(it) }
     }
 

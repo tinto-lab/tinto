@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test
 import tinto.PostgresTestResource
 import tinto.repository.LoyaltyProgramRepository
 import tinto.repository.VendorRepository
+import tinto.repository.VendorStaticQrRepository
 import java.util.UUID
 
 @QuarkusTest
@@ -31,6 +32,9 @@ class VendorResourceTest {
 
     @Inject
     lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
+
+    @Inject
+    lateinit var vendorStaticQrRepository: VendorStaticQrRepository
 
     private val ownerId = UUID.fromString("00000000-0000-0000-0000-000000000099")
 
@@ -283,5 +287,153 @@ class VendorResourceTest {
             .`when`().patch("/vendors/$vendorId")
             .then()
             .statusCode(403)
+    }
+
+    // --- POST /vendors/{id}/static-qr-token ---
+
+    @Test
+    fun `POST vendors static-qr-token returns 401 without authentication`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(401)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `POST vendors static-qr-token generates signed JWT for owned vendor`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .body("token", notNullValue())
+            .body("token", org.hamcrest.Matchers.matchesPattern("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000088")
+    fun `POST vendors static-qr-token returns 403 when user does not own the vendor`() {
+        val otherOwnerId = UUID.fromString("00000000-0000-0000-0000-000000000088")
+        runBlocking {
+            client.preparedQuery("INSERT INTO users (id, email, provider, provider_id) VALUES ($1, 'other@test.com', 'dev', 'other')")
+                .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
+            client.preparedQuery("INSERT INTO user_roles (user_id, role) VALUES ($1, 'BUSINESS')")
+                .execute(io.vertx.mutiny.sqlclient.Tuple.of(otherOwnerId)).awaitSuspending()
+        }
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `POST vendors static-qr-token second call reuses same JTI`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+
+        val firstToken = given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .extract().path<String>("token")
+
+        val secondToken = given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .extract().path<String>("token")
+
+        assert(firstToken == secondToken) { "Re-enabling static mode should return the same token" }
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `POST vendors static-qr-token regenerate always produces new JTI`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+
+        val firstToken = given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .extract().path<String>("token")
+
+        val regeneratedToken = given()
+            .`when`().post("/vendors/$vendorId/static-qr-token/regenerate")
+            .then()
+            .statusCode(200)
+            .extract().path<String>("token")
+
+        assert(firstToken != regeneratedToken) { "Regenerated token should differ from original" }
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `DELETE vendors static-qr-token preserves JTI so re-enable returns same token`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+
+        val originalToken = given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .extract().path<String>("token")
+
+        given().`when`().delete("/vendors/$vendorId/static-qr-token").then().statusCode(200)
+
+        val reenabledToken = given()
+            .`when`().post("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .extract().path<String>("token")
+
+        assert(originalToken == reenabledToken) { "Re-enabling after disable should return the same token" }
+    }
+
+    // --- GET /vendors/{id}/static-qr-token ---
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `GET vendors static-qr-token returns 404 when static QR is not enabled`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given()
+            .`when`().get("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(404)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `GET vendors static-qr-token returns signed JWT when static QR is enabled`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        // Enable via POST first
+        given().`when`().post("/vendors/$vendorId/static-qr-token").then().statusCode(200)
+
+        given()
+            .`when`().get("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .body("token", notNullValue())
+    }
+
+    // --- DELETE /vendors/{id}/static-qr-token ---
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000099")
+    fun `DELETE vendors static-qr-token disables static QR mode`() {
+        val vendorId = runBlocking { vendorRepository.findAll().first().id }
+        given().`when`().post("/vendors/$vendorId/static-qr-token").then().statusCode(200)
+
+        given()
+            .`when`().delete("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(200)
+            .body("staticQrEnabled", `is`(false))
+
+        given()
+            .`when`().get("/vendors/$vendorId/static-qr-token")
+            .then()
+            .statusCode(404)
     }
 }

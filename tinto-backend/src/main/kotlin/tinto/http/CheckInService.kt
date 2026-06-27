@@ -11,6 +11,8 @@ import jakarta.ws.rs.core.Response
 import tinto.repository.CheckInRepository
 import tinto.repository.LoyaltyCardRepository
 import tinto.repository.LoyaltyProgramRepository
+import tinto.repository.VendorRepository
+import tinto.repository.VendorStaticQrRepository
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import java.security.KeyFactory
 import java.security.PublicKey
@@ -29,6 +31,8 @@ class CheckInService(
     private val checkInRepository: CheckInRepository,
     private val loyaltyProgramRepository: LoyaltyProgramRepository,
     private val loyaltyCardRepository: LoyaltyCardRepository,
+    private val vendorRepository: VendorRepository,
+    private val vendorStaticQrRepository: VendorStaticQrRepository,
     private val objectMapper: ObjectMapper,
     @param:ConfigProperty(name = "mp.jwt.verify.publickey.location") private val publicKeyLocation: String
 ) {
@@ -71,21 +75,59 @@ class CheckInService(
 
     suspend fun checkIn(userId: UUID, request: CheckInRequest): CheckInResponse {
         val payload = verifyQrToken(request.qrToken)
+        return if (payload["type"]?.asText() == "static") {
+            checkInWithStaticToken(userId, payload)
+        } else {
+            checkInWithDynamicToken(userId, payload)
+        }
+    }
+
+    private suspend fun checkInWithDynamicToken(userId: UUID, payload: JsonNode): CheckInResponse {
         val jti    = payload["jti"]?.asText() ?: throw missingClaims()
         val cafeId = (payload["cafeId"] ?: payload["sub"])?.asText() ?: throw missingClaims()
         val exp    = Instant.ofEpochSecond(payload["exp"]?.asLong() ?: throw missingClaims())
         val vendorId = UUID.fromString(cafeId)
 
         return client.inTransaction { conn ->
-            // Reject before recording if program is deactivated and customer has no existing card.
             val program = loyaltyProgramRepository.findLatestByVendor(vendorId, conn)
             if (program != null && !program.active) {
                 if (loyaltyCardRepository.findActive(userId, vendorId, conn) == null) {
                     throw CheckInException("Loyalty program has been deactivated", Response.Status.BAD_REQUEST)
                 }
             }
-
             checkInRepository.insert(userId, cafeId, jti, exp, conn)
+            stampLoyaltyCard(userId, vendorId, conn)
+            CheckInResponse(cafeId, Instant.now())
+        }
+    }
+
+    private suspend fun checkInWithStaticToken(userId: UUID, payload: JsonNode): CheckInResponse {
+        val jti    = payload["jti"]?.asText() ?: throw missingClaims()
+        val cafeId = (payload["cafeId"] ?: payload["sub"])?.asText() ?: throw missingClaims()
+        val vendorId = UUID.fromString(cafeId)
+
+        vendorRepository.findById(vendorId) ?: throw staleStaticToken()
+        val storedJti = vendorStaticQrRepository.findJti(vendorId) ?: throw staleStaticToken()
+        if (storedJti != jti) throw staleStaticToken()
+
+        return client.inTransaction { conn ->
+            val program = loyaltyProgramRepository.findLatestByVendor(vendorId, conn)
+                ?: throw CheckInException("Loyalty program has been deactivated", Response.Status.BAD_REQUEST)
+            if (!program.active && loyaltyCardRepository.findActive(userId, vendorId, conn) == null) {
+                throw CheckInException("Loyalty program has been deactivated", Response.Status.BAD_REQUEST)
+            }
+
+            val cooldownHours = program.staticQrCooldownHours
+            if (cooldownHours > 0) {
+                val lastCheckIn = checkInRepository.findMostRecentForUser(userId, vendorId, conn)
+                if (lastCheckIn != null) {
+                    val secondsSinceLast = java.time.Duration.between(lastCheckIn.toInstant(), Instant.now()).seconds
+                    if (secondsSinceLast < cooldownHours * 3600L) throw checkInCooldown()
+                }
+            }
+
+            val freshJti = UUID.randomUUID().toString()
+            checkInRepository.insert(userId, cafeId, freshJti, Instant.now(), conn)
             stampLoyaltyCard(userId, vendorId, conn)
             CheckInResponse(cafeId, Instant.now())
         }
@@ -120,8 +162,10 @@ class CheckInService(
         val payload = objectMapper.readTree(Base64.getDecoder().decode(parts[1].toBase64Padded()))
 
         if (payload["iss"]?.asText() != "tinto") throw invalidIssuer()
-        val exp = payload["exp"]?.asLong() ?: throw missingClaims()
-        if (Instant.ofEpochSecond(exp).isBefore(Instant.now())) throw expiredToken()
+        if (payload["type"]?.asText() != "static") {
+            val exp = payload["exp"]?.asLong() ?: throw missingClaims()
+            if (Instant.ofEpochSecond(exp).isBefore(Instant.now())) throw expiredToken()
+        }
 
         return payload
     }

@@ -41,7 +41,7 @@ class LoyaltyResource(
     ): LoyaltyProgram {
         val userId = UUID.fromString(sc.userPrincipal.name)
         if (!vendorRepository.isOwner(body.vendorId, userId)) throw ForbiddenException()
-        return loyaltyProgramRepository.create(body.vendorId, body.goalCount)
+        return loyaltyProgramRepository.create(body.vendorId, body.goalCount, body.cooldownHours)
     }
 
     @GET
@@ -101,6 +101,9 @@ class LoyaltyResource(
         val userId = UUID.fromString(sc.userPrincipal.name)
         val program = loyaltyProgramRepository.findById(programId) ?: throw NotFoundException()
         if (!vendorRepository.isOwner(program.vendorId, userId)) throw ForbiddenException()
+        if (body.cooldownHours != null) {
+            loyaltyProgramRepository.setCooldown(programId, body.cooldownHours)
+        }
         return loyaltyProgramRepository.setActive(programId, body.active) ?: throw NotFoundException()
     }
 
@@ -132,5 +135,5 @@ class LoyaltyResource(
     }
 }
 
-data class CreateProgramRequest(val vendorId: UUID, val goalCount: Int)
-data class SetProgramActiveRequest(val active: Boolean)
+data class CreateProgramRequest(val vendorId: UUID, val goalCount: Int, val cooldownHours: Int = 0)
+data class SetProgramActiveRequest(val active: Boolean, val cooldownHours: Int? = null)

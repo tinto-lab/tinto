@@ -9,4 +9,5 @@ data class LoyaltyProgram(
     val goalCount: Int,
     val active: Boolean,
     val createdAt: OffsetDateTime,
+    val staticQrCooldownHours: Int,
 )

@@ -2,6 +2,7 @@ package tinto.http
 
 import io.quarkus.security.Authenticated
 import io.smallrye.jwt.build.Jwt
+import jakarta.ws.rs.DELETE
 import jakarta.ws.rs.ForbiddenException
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.NotFoundException
@@ -15,13 +16,15 @@ import jakarta.ws.rs.core.Context
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.SecurityContext
 import tinto.repository.VendorRepository
+import tinto.repository.VendorStaticQrRepository
 import tinto.model.Vendor
 import java.time.Duration
 import java.util.UUID
 
 @Path("/vendors")
 class VendorResource(
-    private val vendorRepository: VendorRepository
+    private val vendorRepository: VendorRepository,
+    private val vendorStaticQrRepository: VendorStaticQrRepository,
 ) {
 
     @GET
@@ -68,6 +71,81 @@ class VendorResource(
             .sign()
         return QrTokenResponse(token)
     }
+
+    @GET
+    @Authenticated
+    @Path("{id}/static-qr-token")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun getStaticQrToken(
+        @PathParam("id") id: UUID,
+        @Context sc: SecurityContext,
+    ): QrTokenResponse {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendor.staticQrEnabled) throw NotFoundException()
+        val jti = vendorStaticQrRepository.findJti(id) ?: throw NotFoundException()
+        val token = signStaticJwt(vendor, jti)
+        return QrTokenResponse(token)
+    }
+
+    @POST
+    @Authenticated
+    @Path("{id}/static-qr-token")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun generateStaticQrToken(
+        @PathParam("id") id: UUID,
+        @Context sc: SecurityContext,
+    ): QrTokenResponse {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        val existingJti = vendorStaticQrRepository.findJti(id)
+        val jti = existingJti ?: UUID.randomUUID().toString()
+        if (existingJti == null) vendorStaticQrRepository.upsert(id, jti)
+        vendorRepository.setStaticQrEnabled(id, true)
+        val token = signStaticJwt(vendor, jti)
+        return QrTokenResponse(token)
+    }
+
+    @POST
+    @Authenticated
+    @Path("{id}/static-qr-token/regenerate")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun regenerateStaticQrToken(
+        @PathParam("id") id: UUID,
+        @Context sc: SecurityContext,
+    ): QrTokenResponse {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        val newJti = UUID.randomUUID().toString()
+        vendorStaticQrRepository.upsert(id, newJti)
+        vendorRepository.setStaticQrEnabled(id, true)
+        val token = signStaticJwt(vendor, newJti)
+        return QrTokenResponse(token)
+    }
+
+    @DELETE
+    @Authenticated
+    @Path("{id}/static-qr-token")
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun deleteStaticQrToken(
+        @PathParam("id") id: UUID,
+        @Context sc: SecurityContext,
+    ): Vendor {
+        val userId = UUID.fromString(sc.userPrincipal.name)
+        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
+        if (vendor.ownerId != userId) throw ForbiddenException()
+        return vendorRepository.setStaticQrEnabled(id, false) ?: throw NotFoundException()
+    }
+
+    private fun signStaticJwt(vendor: Vendor, jti: String): String = Jwt.issuer("tinto")
+        .claim("type", "static")
+        .claim("cafeId", vendor.id.toString())
+        .claim("cafeName", vendor.name)
+        .claim("jti", jti)
+        .sign()
 
     @POST
     @Authenticated

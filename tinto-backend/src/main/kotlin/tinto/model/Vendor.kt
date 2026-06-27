@@ -15,6 +15,7 @@ data class Vendor(
     val address: String,
     val createdAt: OffsetDateTime,
     val hasActiveLoyaltyProgram: Boolean,
+    val staticQrEnabled: Boolean,
 ) {
     data class Location(val latitude: Double, val longitude: Double)
 

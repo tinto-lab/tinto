@@ -18,6 +18,7 @@ import tinto.PostgresTestResource
 import tinto.repository.LoyaltyCardRepository
 import tinto.repository.LoyaltyProgramRepository
 import tinto.repository.VendorRepository
+import tinto.repository.VendorStaticQrRepository
 import tinto.model.LoyaltyProgram
 import tinto.model.Vendor
 import java.time.Duration
@@ -31,6 +32,7 @@ class CheckInResourceTest {
     @Inject lateinit var vendorRepository: VendorRepository
     @Inject lateinit var loyaltyProgramRepository: LoyaltyProgramRepository
     @Inject lateinit var loyaltyCardRepository: LoyaltyCardRepository
+    @Inject lateinit var vendorStaticQrRepository: VendorStaticQrRepository
 
     private val ownerId    = UUID.fromString("00000000-0000-0000-0000-000000000011")
     private val customerId = UUID.fromString("00000000-0000-0000-0000-000000000012")
@@ -64,6 +66,18 @@ class CheckInResourceTest {
         .claim("jti", UUID.randomUUID().toString())
         .expiresIn(Duration.ofMinutes(10))
         .sign()
+
+    private fun staticQrToken(jti: String): String = Jwt.issuer("tinto")
+        .claim("type", "static")
+        .claim("cafeId", vendor.id.toString())
+        .claim("cafeName", vendor.name)
+        .claim("jti", jti)
+        .sign()
+
+    private suspend fun enableStaticQr(jti: String) {
+        vendorStaticQrRepository.upsert(vendor.id, jti)
+        vendorRepository.setStaticQrEnabled(vendor.id, true)
+    }
 
     // --- POST /check-in ---
 
@@ -149,5 +163,122 @@ class CheckInResourceTest {
             .then()
             .statusCode(400)
             .body("message", equalTo("QR code is not valid"))
+    }
+
+    // --- Static QR check-in ---
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000012")
+    fun `POST check-in stamps card with valid static QR token`() {
+        val jti = UUID.randomUUID().toString()
+        runBlocking { enableStaticQr(jti) }
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"${staticQrToken(jti)}"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(200)
+            .body("cafeId", equalTo(vendor.id.toString()))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000012")
+    fun `POST check-in allows multiple customers with the same static QR token`() {
+        val jti = UUID.randomUUID().toString()
+        runBlocking { enableStaticQr(jti) }
+        val token = staticQrToken(jti)
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"$token"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(200)
+
+        // Same token used again by same customer also succeeds when no cooldown
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"$token"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(200)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000012")
+    fun `POST check-in returns 410 when static token is stale`() {
+        val staleJti = UUID.randomUUID().toString()
+        // Never registered in vendor_static_qr
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"${staticQrToken(staleJti)}"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(410)
+            .body("message", equalTo("This QR code is no longer valid. Please ask the barista for the current code."))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000012")
+    fun `POST check-in returns 410 after static token is regenerated`() {
+        val oldJti = UUID.randomUUID().toString()
+        val newJti = UUID.randomUUID().toString()
+        runBlocking {
+            enableStaticQr(oldJti)
+            vendorStaticQrRepository.upsert(vendor.id, newJti) // regenerate
+        }
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"${staticQrToken(oldJti)}"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(410)
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000012")
+    fun `POST check-in returns 429 when within cooldown window`() {
+        val jti = UUID.randomUUID().toString()
+        runBlocking {
+            enableStaticQr(jti)
+            loyaltyProgramRepository.setCooldown(program.id, 24)
+        }
+        val token = staticQrToken(jti)
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"$token"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(200)
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"$token"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(429)
+            .body("message", equalTo("You've already checked in recently. Please wait before trying again."))
+    }
+
+    @Test
+    @TestSecurity(user = "00000000-0000-0000-0000-000000000012")
+    fun `POST check-in returns 400 for static token when program is deactivated and customer has no card`() {
+        val jti = UUID.randomUUID().toString()
+        runBlocking {
+            enableStaticQr(jti)
+            loyaltyProgramRepository.setActive(program.id, false)
+        }
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"qrToken":"${staticQrToken(jti)}"}""")
+            .`when`().post("/check-in")
+            .then()
+            .statusCode(400)
+            .body("message", equalTo("Loyalty program has been deactivated"))
     }
 }

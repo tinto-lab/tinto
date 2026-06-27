@@ -8,7 +8,7 @@ enum Config {
     static let localBaseURL = "http://localhost:8080"
 
     #if targetEnvironment(simulator)
-    static let baseURL = localBaseURL
+    static let baseURL = productionBaseURL
     #else
     static let baseURL = productionBaseURL
     #endif

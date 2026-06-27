@@ -6,9 +6,10 @@ struct LoyaltyProgram: Identifiable, Codable {
     let goalCount: Int
     let active: Bool
     let createdAt: Date
+    let staticQrCooldownHours: Int
 
     enum CodingKeys: String, CodingKey {
-        case id, goalCount, active, createdAt
+        case id, goalCount, active, createdAt, staticQrCooldownHours
         case cafeId = "vendorId"
     }
 }

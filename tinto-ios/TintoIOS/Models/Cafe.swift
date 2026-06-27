@@ -17,6 +17,7 @@ struct Cafe: Identifiable, Codable, Hashable {
     let phoneNumber: String?
     let location: Location
     let hasActiveLoyaltyProgram: Bool
+    let staticQrEnabled: Bool
 
     struct Location: Codable, Hashable {
         let latitude: Double
@@ -30,6 +31,7 @@ struct Cafe: Identifiable, Codable, Hashable {
         case phoneNumber = "phone_number"
         case location
         case hasActiveLoyaltyProgram
+        case staticQrEnabled
     }
 
 }
