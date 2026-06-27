@@ -38,7 +38,6 @@ class DevDataSeeder(
         userRepository.updateName(ownerId, "Wei")
 
         val dailyGrind = vendorRepository.save(
-            ownerId = ownerId,
             name = "The Daily Grind",
             instagramUrl = "https://www.instagram.com/thedailygrind",
             email = "info@thedailygrind.com",
@@ -48,6 +47,7 @@ class DevDataSeeder(
             country = "USA",
             address = "123 Main St, Santa Barbara, CA",
         )
+        vendorRepository.addOwner(dailyGrind.id, ownerId)
         loyaltyProgramRepository.create(dailyGrind.id, goalCount = 5)
 
         // A separate customer so at least one review is authored by someone other
@@ -66,8 +66,7 @@ class DevDataSeeder(
         vendorReviewRepository.create(dailyGrind.id, ownerId, "Wei", 3, "Good coffee but can get crowded on weekends.")
         vendorReviewRepository.create(dailyGrind.id, ownerId, "Wei", 5, null)
 
-        vendorRepository.save(
-            ownerId = ownerId,
+        val cafeBlossom = vendorRepository.save(
             name = "Cafe Blossom",
             instagramUrl = "https://www.instagram.com/cafeblossom",
             email = "hello@cafeblossom.com",
@@ -77,5 +76,6 @@ class DevDataSeeder(
             country = "Netherlands",
             address = "Anna Paulownastraat 70c, 2518BH Den Haag",
         )
+        vendorRepository.addOwner(cafeBlossom.id, ownerId)
     }
 }

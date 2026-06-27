@@ -57,7 +57,8 @@ class LoyaltyResourceTest {
             }
         }
 
-        val vendor = vendorRepository.save(ownerId, "The Daily Grind", latitude = 0.0, longitude = 0.0, country = "USA", address = "123 Main St")
+        val vendor = vendorRepository.save("The Daily Grind", latitude = 0.0, longitude = 0.0, country = "USA", address = "123 Main St")
+        vendorRepository.addOwner(vendor.id, ownerId)
         program = loyaltyProgramRepository.create(vendor.id, 5)
 
         activeCard     = loyaltyCardRepository.create(customerId, vendor.id, program)
@@ -250,7 +251,11 @@ class LoyaltyResourceTest {
     @Test
     @TestSecurity(user = "00000000-0000-0000-0000-000000000002")
     fun `GET programs all returns empty list when vendor has no programs`() {
-        val emptyVendor = runBlocking { vendorRepository.save(ownerId, "Empty Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St") }
+        val emptyVendor = runBlocking {
+            val v = vendorRepository.save("Empty Cafe", latitude = 0.0, longitude = 0.0, country = "USA", address = "1 Main St")
+            vendorRepository.addOwner(v.id, ownerId)
+            v
+        }
         given()
             .`when`().get("/loyalty/programs/${emptyVendor.id}/all")
             .then()

@@ -58,7 +58,7 @@ class VendorResource(
     ): QrTokenResponse {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(id, userId)) throw ForbiddenException()
         val token = Jwt.issuer("tinto")
             .subject(vendor.id.toString())
             .claim("cafeId", vendor.id.toString())
@@ -76,9 +76,8 @@ class VendorResource(
         @Context securityContext: SecurityContext,
         body: CreateVendorRequest,
     ): Vendor {
-        val ownerId = UUID.fromString(securityContext.userPrincipal.name)
-        return vendorRepository.save(
-            ownerId = ownerId,
+        val userId = UUID.fromString(securityContext.userPrincipal.name)
+        val vendor = vendorRepository.save(
             name = body.name,
             latitude = body.latitude,
             longitude = body.longitude,
@@ -88,6 +87,8 @@ class VendorResource(
             email = body.email,
             phoneNumber = body.phoneNumber,
         )
+        vendorRepository.addOwner(vendor.id, userId)
+        return vendor
     }
     @PATCH
     @Authenticated
@@ -99,8 +100,8 @@ class VendorResource(
         body: UpdateVendorRequest,
     ): Vendor {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        vendorRepository.findById(id) ?: throw NotFoundException()
+        if (!vendorRepository.isOwner(id, userId)) throw ForbiddenException()
         return vendorRepository.update(
             id = id,
             name = body.name,

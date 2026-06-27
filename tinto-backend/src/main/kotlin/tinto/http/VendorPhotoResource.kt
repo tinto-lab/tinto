@@ -54,8 +54,7 @@ class VendorPhotoResource(
         @RestForm("photo") photo: FileUpload?,
     ): Response {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(vendorId, userId)) throw ForbiddenException()
 
         val file = photo ?: throw BadRequestException("photo field is required")
         val bytes = Files.readAllBytes(file.filePath())
@@ -78,8 +77,7 @@ class VendorPhotoResource(
         @RestForm("photo") photo: FileUpload?,
     ): VendorPhoto {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(vendorId, userId)) throw ForbiddenException()
 
         val existing = vendorPhotoRepository.findById(photoId) ?: throw NotFoundException()
         if (existing.vendorId != vendorId) throw NotFoundException()
@@ -101,8 +99,7 @@ class VendorPhotoResource(
         @Context sc: SecurityContext,
     ): Response {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(vendorId) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(vendorId, userId)) throw ForbiddenException()
 
         val existing = vendorPhotoRepository.findById(photoId) ?: throw NotFoundException()
         if (existing.vendorId != vendorId) throw NotFoundException()
