@@ -1,15 +1,15 @@
 # Tinto Backend
 
-REST API backend for the Tinto loyalty program. Built with Quarkus (Kotlin, reactive stack) and PostgreSQL 18.
+REST API backend for the Tinto loyalty app. Built with Quarkus (Kotlin, reactive stack) and PostgreSQL 18.
 
 ## Tech Stack
 
-- **Runtime**: Quarkus 3.35.4, Kotlin 2.3.21, Java 25
+- **Runtime**: Quarkus 3.x, Kotlin, Java 25
 - **HTTP**: `quarkus-rest` (reactive, Vert.x-based)
-- **Database**: PostgreSQL 18, `quarkus-reactive-pg-client`
-- **Migrations**: Flyway
-- **Auth**: Google & Apple Sign-In (ID token exchange → own JWT via SmallRye JWT)
-- **Storage**: Google Cloud Storage (`google-cloud-storage` 2.x); local dev uses `fsouza/fake-gcs-server` via Testcontainers (auto-started)
+- **Database**: PostgreSQL 18, `quarkus-reactive-pg-client` (no ORM — rows mapped manually)
+- **Migrations**: Flyway (`V1`–`V4`)
+- **Auth**: Google & Apple Sign-In (ID token exchange → own RS256 JWT via SmallRye JWT)
+- **Storage**: Google Cloud Storage; local dev/tests use `fsouza/fake-gcs-server` via Testcontainers
 
 ## Prerequisites
 
@@ -42,9 +42,11 @@ Both files are git-ignored and must be provisioned on every environment.
 ./gradlew quarkusDev
 ```
 
-Quarkus Dev Services automatically starts a `postgres:18-alpine` container on the first run — no manual Docker setup needed. Flyway applies migrations on startup.
+Quarkus Dev Services automatically starts a `postgres:18-alpine` container — no manual Docker setup needed. Flyway applies migrations on startup. In dev mode a `fsouza/fake-gcs-server` container starts automatically for photo uploads; uploaded files live in the container and are lost when it stops.
 
-Photo uploads in dev mode use a `fsouza/fake-gcs-server` container that starts automatically on the first upload request (no configuration needed). Uploaded files are stored in the container and lost when it stops.
+## Roles
+
+Every account is implicitly a **customer**. The only stored role is `BUSINESS`, which is granted out of band (manual approval — no API endpoint adds it). A user with the `BUSINESS` role may own cafes and manage loyalty programs. The `roles` array in API responses lists only the elevated roles the account holds; an empty array means a plain customer.
 
 ## API
 
@@ -52,63 +54,63 @@ Photo uploads in dev mode use a `fsouza/fake-gcs-server` container that starts a
 
 **`POST /auth/login`**
 
-Exchange a Google or Apple ID token for a Tinto JWT. New accounts default to the `CUSTOMER` role.
+Exchange a Google or Apple ID token for a Tinto JWT. New accounts are created with no elevated roles (plain customer).
 
 ```json
 // Request
 { "provider": "GOOGLE", "idToken": "eyJ..." }
 
 // Response
-{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "userTypes": ["CUSTOMER"], "isNewUser": true }
+{ "token": "eyJ...", "userId": "uuid", "email": "user@example.com", "name": null, "roles": [], "isNewUser": true }
 ```
 
-`userTypes` lists all roles the account currently holds. `isNewUser` is `true` when the account was just created, `false` on subsequent logins.
+`roles` lists the elevated roles the account holds (e.g. `["BUSINESS"]`). `isNewUser` is `true` when the account was just created.
 
-> **Apple note:** Apple only sends `name` on the first login. Pass it as an extra field on registration:
-> `{ "provider": "APPLE", "idToken": "eyJ...", "name": "Alice" }`
+> **Apple note:** Apple only shares the user's email on the first sign-in. If a returning Apple user is unknown and no email is shared, login returns `400` with a message instructing the user to remove Tinto from Sign in with Apple and try again.
 
 Use the returned `token` as a Bearer token on all subsequent requests.
 
-### User Roles
+### Users
 
-All role endpoints require `Authorization: Bearer <token>`. Users can only modify their own roles (JWT subject must match `{userId}`).
+All `/users` endpoints require `Authorization: Bearer <token>` and only operate on the caller's own account (JWT subject must match `{userId}`, else `403`).
 
-**`POST /users/{userId}/roles`**
+**`GET /users/{userId}`** — Return the user's own profile.
 
-Add a role to the user's account.
+```json
+{ "id": "uuid", "email": "alice@example.com", "name": "Alice", "roles": ["BUSINESS"] }
+```
+
+**`PATCH /users/{userId}`** — Update the display name. The name is trimmed; blank or longer than 100 characters returns `400`.
 
 ```json
 // Request
-{ "role": "BUSINESS" }
+{ "name": "Alice" }
 
-// Response
-{ "id": "uuid", "name": "Alice", "email": "alice@example.com", "userTypes": ["CUSTOMER", "BUSINESS"] }
+// Response — same shape as GET /users/{userId}
 ```
 
-Valid roles: `CUSTOMER`, `BUSINESS`.
-
-**`DELETE /users/{userId}/roles/{role}`**
-
-Remove a role from the user's account. Returns `400` if it would leave the account with no roles.
-
-```json
-// Response
-{ "id": "uuid", "name": "Alice", "email": "alice@example.com", "userTypes": ["CUSTOMER"] }
-```
+**`DELETE /users/{userId}`** — Delete the account. Optional query param `?appleCode=<code>` revokes the Apple token first. All photos of cafes the user owns are removed from storage, then the user row is deleted (cascades remove roles, ownership, check-ins, cards, reviews). Returns `204`.
 
 ### Check-In
 
 **`POST /check-in`**
 
-Validate a signed QR JWT and record a check-in. Requires `Authorization: Bearer <token>` (Customer role).
+Validate a signed QR JWT and record a check-in. Requires `Authorization: Bearer <token>`.
 
 ```json
 // Request
 { "qrToken": "eyJ..." }
 
 // Response 200
-{ "cafeId": "cafe_abc123", "checkedInAt": "2025-12-07T10:00:00Z" }
+{ "cafeId": "uuid", "checkedInAt": "2025-12-07T10:00:00Z" }
 ```
+
+The backend re-verifies the RS256 signature against `publicKey.pem` and checks the `iss` claim (`"tinto"`). There are two kinds of QR token:
+
+- **Dynamic** (default, from `GET /vendors/{id}/qr-token`) — carries an `exp` claim and a one-time `jti`. Expiry is enforced; replay is blocked by a `UNIQUE` constraint on `qr_jti`.
+- **Static** (`type: "static"`, from `POST /vendors/{id}/static-qr-token`) — never expires. The token's `jti` is checked against the vendor's currently stored static `jti`; if it doesn't match (the owner rotated it) the check-in is rejected. Each scan records its own fresh `jti`, so the same printed code can be reused. If the program defines a cooldown (`staticQrCooldownHours > 0`), a customer who checked in within that window is rejected.
+
+If the vendor's loyalty program is archived and the customer has no existing active card, the check-in is rejected entirely (visit not recorded). Otherwise the check-in stamps the customer's active loyalty card, creating one if needed.
 
 All errors are returned as structured JSON `{ "message": "..." }`:
 
@@ -120,51 +122,51 @@ All errors are returned as structured JSON `{ "message": "..." }`:
 | 400 | `QR code has expired` |
 | 400 | `QR code is missing required fields` |
 | 400 | `Loyalty program has been deactivated` |
-| 409 | `QR code has already been used` |
-
-The backend re-verifies the RS256 signature, checks the `iss` claim (`"tinto"`), validates expiry, and enforces one-use via a `UNIQUE` constraint on the JWT `jti`. If the vendor's loyalty program is archived and the customer has no existing active card, the check-in is rejected entirely (visit not recorded).
+| 409 | `QR code has already been used` (dynamic token replay) |
+| 410 | `This QR code is no longer valid. Please ask the barista for the current code.` (stale static token) |
+| 429 | `You've already checked in recently. Please wait before trying again.` (static cooldown) |
 
 ### Vendors
-
-All vendor endpoints are public except where noted.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/vendors` | — | List all vendors; filter by name with `?name=<query>` |
 | `GET` | `/vendors/{id}` | — | Get a single vendor by ID (404 if not found) |
 | `GET` | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
-| `POST` | `/vendors` | Bearer | Create a new vendor |
+| `POST` | `/vendors` | Bearer | Create a vendor; the caller becomes its owner |
 | `PATCH` | `/vendors/{id}` | Bearer (owner) | Update vendor info; 403 if not owner, 404 if not found |
-| `GET` | `/vendors/{id}/qr-token` | Bearer | Generate a signed QR JWT for an owned vendor (403 if not owner) |
+| `GET` | `/vendors/{id}/qr-token` | Bearer (owner) | Generate a dynamic QR JWT (10 min expiry) |
+| `GET` | `/vendors/{id}/static-qr-token` | Bearer (owner) | Get the current static QR token (404 if static QR not enabled) |
+| `POST` | `/vendors/{id}/static-qr-token` | Bearer (owner) | Enable static QR and return its token (creates a `jti` if none exists) |
+| `POST` | `/vendors/{id}/static-qr-token/regenerate` | Bearer (owner) | Rotate the static `jti`, invalidating any printed code, and return a fresh token |
+| `DELETE` | `/vendors/{id}/static-qr-token` | Bearer (owner) | Disable static QR; returns the updated vendor |
+
+A vendor JSON object:
+
+```json
+{
+  "id": "uuid", "name": "The Daily Grind",
+  "instagramUrl": null, "email": null, "phoneNumber": null,
+  "latitude": 52.5, "longitude": 13.4, "country": "DE", "address": "...",
+  "createdAt": "...", "hasActiveLoyaltyProgram": true, "staticQrEnabled": false
+}
+```
+
+`POST` / `PATCH` accept `name`, `latitude`, `longitude`, `country`, `address`, and optional `instagramUrl`, `email`, `phoneNumber`. On create these are all required except the optional contact fields. The QR token endpoints return `{ "token": "eyJ..." }`. Tokens carry `cafeId`, `cafeName`, `jti`, and `iss=tinto`.
 
 ### Vendor Photos
 
-Owners can attach multiple photos to their vendor profile.
-
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/vendors/{vendorId}/photos` | — | List all photos for a vendor, oldest first |
-| `GET` | `/vendors/{vendorId}/photos/{photoId}/content` | — | Fetch the raw image bytes for a photo |
+| `GET` | `/vendors/{vendorId}/photos` | — | List photos for a vendor, oldest first |
+| `GET` | `/vendors/{vendorId}/photos/{photoId}/content` | — | Stream the raw image bytes |
 | `POST` | `/vendors/{vendorId}/photos` | Bearer (owner) | Upload a new photo |
 | `PATCH` | `/vendors/{vendorId}/photos/{photoId}` | Bearer (owner) | Replace a photo's file |
 | `DELETE` | `/vendors/{vendorId}/photos/{photoId}` | Bearer (owner) | Delete a photo |
 
-All write endpoints return `403` if the authenticated user does not own the vendor, `404` if the vendor or photo is not found.
+Write endpoints return `403` if the user does not own the vendor and `404` if the vendor or photo is not found.
 
-**`POST /vendors/{vendorId}/photos`** — Upload a photo as `multipart/form-data`. Field name: `photo`.
-
-```
-POST /vendors/{vendorId}/photos
-Content-Type: multipart/form-data
-Authorization: Bearer <token>
-
---boundary
-Content-Disposition: form-data; name="photo"; filename="storefront.jpg"
-Content-Type: image/jpeg
-
-<binary data>
---boundary--
-```
+Upload is `multipart/form-data` with field name `photo`:
 
 ```json
 // Response 201
@@ -178,11 +180,7 @@ Content-Type: image/jpeg
 }
 ```
 
-The `url` field always points back to this backend's own `/content` endpoint — never directly to the storage provider. The host in the URL is derived from the incoming request, so clients can always reach it using the same host they used to call the API.
-
-**`GET /vendors/{vendorId}/photos/{photoId}/content`** — Streams the raw image bytes from storage. Returns the image with the original `Content-Type`. Public (no auth required).
-
-**`PATCH /vendors/{vendorId}/photos/{photoId}`** — Replace the binary file of an existing photo. Same `multipart/form-data` format as upload. The old file is deleted from storage. Returns the updated photo object (`url` is unchanged since it is tied to the photo ID, not the underlying file).
+The `url` field always points back to this backend's `/content` endpoint (host derived from the incoming request) — never directly to the storage provider. `PATCH` deletes the old file and keeps the same `url` (it is tied to the photo ID, not the file).
 
 **Storage config** (production):
 
@@ -192,63 +190,65 @@ The `url` field always points back to this backend's own `/content` endpoint —
 %prod.tinto.storage.gcs.public-url-prefix=https://storage.googleapis.com/<bucket-name>
 ```
 
-The backend uses [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials) in production — set `GOOGLE_APPLICATION_CREDENTIALS` or run on a GCP service with a service account attached.
+The backend uses [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials) in production.
 
 ### Loyalty
 
-**`POST /loyalty/programs`** — Create a loyalty program for an owned vendor (Bearer, owner only).
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
+| `GET` | `/loyalty/programs/{vendorId}` | — | Get the current (newest) program (404 if none) |
+| `GET` | `/loyalty/programs/{vendorId}/all` | Bearer (owner) | List all programs for a vendor, newest first |
+| `PATCH` | `/loyalty/programs/{programId}` | Bearer (owner) | Archive/restore and/or set the static-QR cooldown |
+| `GET` | `/loyalty/programs/{programId}/stats` | Bearer (owner) | Card counts for a program |
+| `GET` | `/loyalty/cards/mine` | Bearer | The customer's loyalty cards |
+| `POST` | `/loyalty/cards/{cardId}/redeem` | Bearer | Redeem a completed card |
+
+**`POST /loyalty/programs`**
 
 ```json
-// Request
-{ "vendorId": "uuid", "goalCount": 10 }
+// Request — cooldownHours is optional (default 0 = no cooldown)
+{ "vendorId": "uuid", "goalCount": 10, "cooldownHours": 4 }
 
 // Response 200
-{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "active": true, "createdAt": "..." }
+{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "active": true, "createdAt": "...", "staticQrCooldownHours": 4 }
 ```
 
-Creating a new program does not invalidate existing active cards — they remain bound to the program they were created under.
+Creating a new program does not invalidate existing cards — they stay bound to the program they were created under.
 
-**`GET /loyalty/programs/{vendorId}`** — Get the current (newest) loyalty program for a vendor. Returns `404` if none exists.
-
-**`PATCH /loyalty/programs/{programId}`** — Archive or restore a program (Bearer, owner only). Archived programs stop issuing new cards; existing active cards can still be stamped and redeemed.
+**`PATCH /loyalty/programs/{programId}`** — Archive/restore (`active`) and optionally update the static-QR cooldown (`cooldownHours`). Archived programs stop issuing new cards; existing active cards can still be stamped and redeemed.
 
 ```json
-// Request
-{ "active": false }
+// Request — both fields optional
+{ "active": false, "cooldownHours": 6 }
 
-// Response 200
-{ "id": "uuid", "vendorId": "uuid", "goalCount": 10, "active": false, "createdAt": "..." }
+// Response 200 — the updated program
 ```
 
-Returns `403` if the authenticated user does not own the vendor, `404` if the program does not exist.
-
-**`GET /loyalty/programs/{vendorId}/all`** — List all loyalty programs for a vendor, newest first (Bearer, owner only). Returns an empty array if none exist.
-
-**`GET /loyalty/programs/{programId}/stats`** — Get card counts for a specific program by its ID (Bearer, owner only). Returns `404` if the program does not exist.
+**`GET /loyalty/programs/{programId}/stats`**
 
 ```json
-// Response 200
 { "activeCount": 3, "redeemableCount": 1, "redeemedCount": 12 }
 ```
 
-**`GET /loyalty/cards/mine`** — Get the authenticated customer's loyalty cards. Optional filters:
+**`GET /loyalty/cards/mine`** — Optional filters:
 - `?vendorId=<uuid>` — limit to one vendor
-- `?status=active&status=redeemable` — repeated param, filter by one or more statuses (valid values: `active`, `redeemable`, `redeemed`); invalid values return `400`. Default (no `status` param) returns all statuses including `redeemed`.
+- `?status=active&status=redeemable` — repeated param, one or more of `active`, `redeemable`, `redeemed`; invalid values return `400`. No `status` param returns all statuses including `redeemed`.
 
 ```json
 // Response 200
 [{
-  "id": "uuid", "vendorId": "uuid", "programId": "uuid",
+  "id": "uuid", "customerId": "uuid", "vendorId": "uuid", "programId": "uuid",
   "goalCount": 10, "stampCount": 3, "status": "active",
   "createdAt": "...", "programStartedAt": "..."
 }]
 ```
 
-`programStartedAt` is the `created_at` of the loyalty program the card is bound to — use it to identify which program generation the card belongs to.
+`programStartedAt` is the `created_at` of the program the card is bound to.
 
-**`POST /loyalty/cards/{cardId}/redeem`** — Mark a `redeemable` card as `redeemed`. Returns `400` if the card is not in `redeemable` state, `403` if it belongs to a different user.
+**`POST /loyalty/cards/{cardId}/redeem`** — Mark a `redeemable` card as `redeemed`. Returns `400` if the card is not `redeemable`, `403` if it belongs to another user, `404` if it does not exist.
 
-Each `POST /check-in` automatically stamps the customer's active loyalty card for the vendor in the QR token. If no active card exists one is created (bound to the newest program). When the stamp count reaches the goal the card moves to `redeemable` state.
+Each `POST /check-in` stamps the customer's active card for the vendor (creating one bound to the newest program if none exists). When `stamp_count` reaches `goal_count` the card moves to `redeemable`.
 
 ### Reviews
 
@@ -258,49 +258,36 @@ Each `POST /check-in` automatically stamps the customer's active loyalty card fo
 | `GET` | `/vendors/{vendorId}/reviews/summary` | — | Average rating and total count |
 | `POST` | `/vendors/{vendorId}/reviews` | Bearer | Submit a review |
 
-**`POST /vendors/{vendorId}/reviews`** — Any authenticated user may submit a review. Multiple reviews per vendor are allowed.
-
 ```json
-// Request
+// POST request
 { "rating": 4, "comment": "Great espresso!" }
 
 // Response 201
 { "id": "uuid", "vendorId": "uuid", "customerId": "uuid", "reviewerName": "Alice", "rating": 4, "comment": "Great espresso!", "createdAt": "..." }
 ```
 
-`rating` must be an integer 1–5. `comment` is optional.
+`rating` must be an integer 1–5; `comment` is optional. `reviewerName` is snapshotted from the user's name at submission time. Any authenticated user may submit multiple reviews per vendor. Reviews that have been reported (see below) are filtered out of the list and summary.
+
+### Content Reports
+
+**`POST /reports`** — Report a review or photo as objectionable (App Store Guideline 1.2). Requires `Authorization: Bearer <token>`.
+
+```json
+// Request
+{ "contentType": "REVIEW", "contentId": "uuid", "reason": "SPAM", "details": "optional" }
+```
+
+`contentType` is `REVIEW` or `PHOTO`. `reason` is one of `SPAM`, `HARASSMENT`, `HATE`, `SEXUAL`, `VIOLENCE`, `OFF_TOPIC`, `OTHER`. A single report hides the content immediately (filtered from all read paths) pending manual moderation. Reports are deduped per user (a duplicate returns `200` with no new row; the first returns `201`). Reporting your own content returns `400`; reporting content that doesn't exist returns `404`. Un-hiding is manual via the database for v1.
 
 ## Dev tools
 
-### Generate a JWT token for authenticated API calls
-
 ```bash
-./gradlew :scripts:generateToken -q
-```
-
-Copy the printed token and use it as `Authorization: Bearer <token>` in your HTTP client.
-
-### Generate a signed check-in QR code
-
-Produces `qr-checkin.png` in the project root — scan it with the iOS app (Customer mode) to test the check-in flow end-to-end.
-
-```bash
-./gradlew :scripts:generateQR -q
+./gradlew :scripts:generateToken -q   # print a JWT for Bearer-authed calls
+./gradlew :scripts:generateQR -q      # write qr-checkin.png (dynamic check-in token)
 open qr-checkin.png
 ```
 
-The token is signed with `privateKey.pem` using RS256. The iOS app verifies the signature against the PKCS#1 form of `publicKey.pem`.
-
-### Generate an invalid QR code (signature verification testing)
-
-```bash
-JWT=$(./gradlew :scripts:generateQR -q | grep "JWT:" | cut -d' ' -f2)
-INVALID_JWT="${JWT%?}X"
-python3 -c "import qrcode; qrcode.make('$INVALID_JWT').save('qr-invalid.png')"
-open qr-invalid.png
-```
-
-Scanning this should show "QR code signature is invalid." in the app.
+Scan `qr-checkin.png` with the iOS app (Customer mode) to test the check-in flow end to end. The token is signed with `privateKey.pem` (RS256); the iOS app verifies it against the PKCS#1 form of `publicKey.pem`.
 
 ## Running Tests
 
@@ -315,18 +302,13 @@ Tests use Testcontainers and spin up real containers automatically — Docker mu
 ./gradlew test
 ```
 
+Each test class truncates relevant tables in `@BeforeEach`. Photo upload tests additionally declare `@QuarkusTestResource(FakeGcsTestResource::class)`.
+
 ## Database
 
-The schema is applied by Flyway at startup (`migrate-at-start=true`) via two migration files:
-- `V1__schema.sql` — core tables
-- `V2__vendor_photos.sql` — vendor photo metadata
+The schema is applied by Flyway at startup. See [SCHEMA.md](SCHEMA.md) for the full table reference. Migrations:
 
-| Table | Description |
-|-------|-------------|
-| `users` | Registered users, keyed by OAuth provider + subject ID. Primary key is UUID v7 (time-ordered). |
-| `user_roles` | Join table linking users to their roles (`CUSTOMER`, `BUSINESS`). A user always has at least one role; new accounts are seeded with `CUSTOMER`. |
-| `check_ins` | One row per check-in. `qr_jti` has a `UNIQUE` constraint to prevent replay attacks. `expires_at` mirrors the JWT `exp` claim. |
-| `loyalty_programs` | One row per program per vendor. Multiple programs can exist; the newest (by `created_at`) is the current one. `is_active` (`BOOLEAN DEFAULT true`) controls whether new cards can be issued — archived programs (`is_active = false`) stop issuing new cards but allow existing ones to complete. |
-| `loyalty_cards` | One card per customer per program lifecycle. `status` is `active` → `redeemable` → `redeemed`. Cards are bound to the program at creation; a new card is created on the next check-in after a card becomes redeemable. |
-| `vendor_reviews` | Customer reviews for vendors. Each row stores `vendor_id`, `customer_id`, `rating` (1–5), and an optional `comment`. Multiple reviews per customer per vendor are allowed. |
-| `vendor_photos` | Photos attached to a vendor. `storage_key` is the opaque GCS object path used internally to fetch bytes; `url` stores the original GCS URL for reference but is never returned to clients — responses always use the backend's own `/content` endpoint URL. Cascades on vendor delete. |
+- `V1__schema.sql` — core tables (users, roles, vendors, loyalty, check-ins, reviews, photos, content reports)
+- `V2__user_name_and_review_snapshot.sql` — `users.name`, `vendor_reviews.reviewer_name`
+- `V3__static_qr.sql` — `vendors.static_qr_enabled`, `vendor_static_qr` table, `loyalty_programs.static_qr_cooldown_hours`
+- `V4__vendor_owners.sql` — `vendor_owners` join table (replaces `vendors.owner_id`; enables multiple owners per vendor)

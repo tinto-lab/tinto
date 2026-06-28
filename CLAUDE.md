@@ -20,17 +20,16 @@ tinto/
 
 ```
 src/main/kotlin/tinto/
-├── auth/          # AuthResource, AuthService, TokenVerifier (Google/Apple OAuth → Tinto JWT)
-├── db/            # Repositories: UserRepository, VendorRepository, CheckInRepository,
-│                  #               LoyaltyProgramRepository, LoyaltyCardRepository,
-│                  #               VendorReviewRepository, VendorPhotoRepository
-├── http/          # JAX-RS resources: AuthResource, UserResource, VendorResource,
-│                  #                   CheckInResource, LoyaltyResource, VendorReviewResource,
-│                  #                   VendorPhotoResource
-├── model/         # Plain data classes: User, Vendor, Role (enum),
-│                  #                     LoyaltyProgram, LoyaltyCard, LoyaltyCardStatus (enum),
-│                  #                     ProgramStats, VendorReview, ReviewSummary, CreateReviewRequest,
-│                  #                     VendorPhoto
+├── auth/          # AuthResource, AuthService, TokenVerifier, AppleRevocationService (OAuth → Tinto JWT)
+├── repository/    # UserRepository, VendorRepository, VendorStaticQrRepository, CheckInRepository,
+│                  #   LoyaltyProgramRepository, LoyaltyCardRepository, VendorReviewRepository,
+│                  #   VendorPhotoRepository, ContentReportRepository
+├── http/          # JAX-RS resources + services: UserResource, VendorResource, VendorPhotoResource,
+│                  #   CheckInResource/CheckInService, LoyaltyResource, VendorReviewResource,
+│                  #   ReportResource, plus CheckIn/Report exceptions + mappers
+├── model/         # Plain data classes: User, Role (enum), Vendor, LoyaltyProgram, LoyaltyCard,
+│                  #   LoyaltyCardStatus (enum), ProgramStats, VendorReview, ReviewSummary,
+│                  #   CreateReviewRequest, VendorPhoto, ContentReport (+ ReportableType/ReportReason)
 ├── storage/       # Photo storage: PhotoStorageService (interface), GcsPhotoStorageService (impl)
 │                  # Dev auto-starts fsouza/fake-gcs-server via Testcontainers; prod uses GCS ADC
 └── DevDataSeeder  # Dev-only startup seeder (runs only in DEVELOPMENT launch mode)
@@ -39,8 +38,8 @@ src/main/resources/
 ├── application.properties   # DB config, JWT config, auth provider client IDs, GCS storage config
 ├── privateKey.pem           # RSA private key for signing JWTs (git-ignored, must be provisioned)
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
-└── db/migration/
-    └── V1__schema.sql        # All tables (users, vendors, loyalty, reviews, photos, content_reports)
+└── db/migration/            # V1 core schema · V2 user name + review snapshot
+    └── ...                  #   V3 static QR (vendor_static_qr, cooldown) · V4 vendor_owners join table
 ```
 
 ### Repository pattern
@@ -49,30 +48,43 @@ All repos are `@ApplicationScoped`, inject `io.vertx.mutiny.sqlclient.Pool`, use
 
 ### Roles
 
-Roles are defined in `tinto.model.Role` enum: `CUSTOMER`, `BUSINESS`. Always use `Role.CUSTOMER` / `Role.BUSINESS` — never raw strings. The iOS frontend maps these to `UserType.customer` / `UserType.business`.
+Every account is implicitly a customer. The only stored/elevated role is `tinto.model.Role.BUSINESS`, granted out of band (no API adds it). `user_roles` only persists `BUSINESS`, and a plain customer's `roles` list is empty. The iOS frontend mirrors this with `User.Role.business` plus a separate `UserMode` (customer/business) for the active mode.
+
+### Vendor ownership
+
+Ownership lives in the `vendor_owners` join table (a vendor may have multiple owners). Use `VendorRepository.isOwner()` / `addOwner()` / `findByOwner()` — there is no `owner_id` column.
 
 ### JWT signing
 
-QR code JWTs are signed with the RSA private key loaded from `/privateKey.pem` (classpath). See `VendorResource.getQrToken()` and `scripts/src/main/kotlin/tinto/dev/GenerateQR.kt` for the signing pattern. Tokens carry `cafeId`, `cafeName`, `jti`, `iss=tinto`, and expire in 10 minutes.
+QR JWTs are signed with the RSA private key from `/privateKey.pem` (classpath) and verified against `publicKey.pem`. Two kinds, both carrying `cafeId`, `cafeName`, `jti`, `iss=tinto`:
+- **Dynamic** — `VendorResource.getQrToken()`, 10-minute `exp`, single-use (unique `qr_jti`).
+- **Static** — `VendorResource.signStaticJwt()`, `type=static`, no expiry; `jti` stored in `vendor_static_qr` and checked on check-in. Regenerating rotates the `jti` and invalidates printed codes; an optional per-program cooldown limits repeat scans.
+
+See `scripts/src/main/kotlin/tinto/dev/GenerateQR.kt` for the signing pattern.
 
 ### Dev seeding
 
-`DevDataSeeder` runs on startup in dev mode only. It upserts a `BUSINESS` user, seeds 2 vendors owned by them, creates a loyalty program (goal: 5 check-ins) for "The Daily Grind", and seeds 5 sample reviews for that vendor. Skips if vendors table already has rows.
+`DevDataSeeder` runs on startup in dev mode only. It upserts a `BUSINESS` user, seeds 2 vendors owned by them (via `vendor_owners`), creates a loyalty program (goal: 5 check-ins) for "The Daily Grind", and seeds sample reviews for that vendor. Skips if the vendors table already has rows.
 
 ### API surface
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | POST | `/auth/login` | — | Exchange Google/Apple token for Tinto JWT |
-| POST | `/users/{id}/roles` | Bearer | Add role to own account |
-| DELETE | `/users/{id}/roles/{role}` | Bearer | Remove role from own account |
+| GET | `/users/{id}` | Bearer (self) | Get own profile (id, email, name, roles) |
+| PATCH | `/users/{id}` | Bearer (self) | Update display name (trimmed, non-blank, ≤100 chars) |
+| DELETE | `/users/{id}` | Bearer (self) | Delete account (`?appleCode=` revokes Apple token); removes owned photos + cascades |
 | GET | `/vendors` | — | List/search all vendors (`?name=`) |
 | GET | `/vendors/{id}` | — | Get a single vendor by ID |
 | GET | `/vendors/mine` | Bearer | List vendors owned by the authenticated user |
-| GET | `/vendors/{id}/qr-token` | Bearer | Generate signed QR JWT for owned vendor |
-| POST | `/vendors` | Bearer | Create a vendor |
+| GET | `/vendors/{id}/qr-token` | Bearer (owner) | Generate dynamic QR JWT (10-min expiry) for owned vendor |
+| GET | `/vendors/{id}/static-qr-token` | Bearer (owner) | Get current static QR token (404 if not enabled) |
+| POST | `/vendors/{id}/static-qr-token` | Bearer (owner) | Enable static QR + return token |
+| POST | `/vendors/{id}/static-qr-token/regenerate` | Bearer (owner) | Rotate static `jti` (invalidates printed codes) + return token |
+| DELETE | `/vendors/{id}/static-qr-token` | Bearer (owner) | Disable static QR; returns updated vendor |
+| POST | `/vendors` | Bearer | Create a vendor (caller becomes owner) |
 | PATCH | `/vendors/{id}` | Bearer (owner) | Update vendor info (name, contact, location); 403 if not owner |
-| POST | `/check-in` | Bearer | Validate QR JWT and record check-in; stamps loyalty card (400 if program deactivated and customer has no existing card) |
+| POST | `/check-in` | Bearer | Validate dynamic/static QR JWT and record check-in; stamps loyalty card (400 if program deactivated and customer has no existing card; 410 stale static token; 429 static cooldown) |
 | POST | `/loyalty/programs` | Bearer (owner) | Create a loyalty program for an owned vendor |
 | GET | `/loyalty/programs/{vendorId}` | — | Get the current (newest) loyalty program for a vendor |
 | GET | `/loyalty/programs/{vendorId}/all` | Bearer (owner) | List all loyalty programs for a vendor, newest first |
@@ -99,7 +111,7 @@ cd tinto-backend
 ./gradlew :scripts:generateQR # generate a test QR code PNG
 ```
 
-Tests use real containers (Testcontainers) — Docker must be running. Each test class truncates relevant tables in `@BeforeEach`. Use `runBlocking` for `@BeforeEach` setup and `runTest` for async test bodies. Test classes: `AuthResourceTest`, `UserResourceTest`, `VendorResourceTest`, `LoyaltyResourceTest`, `CheckInResourceTest`, `VendorPhotoResourceTest`.
+Tests use real containers (Testcontainers) — Docker must be running. Each test class truncates relevant tables in `@BeforeEach`. Use `runBlocking` for `@BeforeEach` setup and `runTest` for async test bodies. Test classes: `AuthResourceTest`, `AppleTokenVerifierTest`, `UserResourceTest`, `UserRepositoryTest`, `VendorResourceTest`, `VendorReviewResourceTest`, `LoyaltyResourceTest`, `CheckInResourceTest`, `VendorPhotoResourceTest`, `ReportResourceTest`.
 
 Photo upload tests additionally declare `@QuarkusTestResource(FakeGcsTestResource::class)` which starts a `fsouza/fake-gcs-server` container and injects the GCS endpoint config before the app starts.
 
@@ -121,36 +133,39 @@ Photo upload tests additionally declare `@QuarkusTestResource(FakeGcsTestResourc
 
 ```
 TintoIOS/
-├── Models/              # Cafe, User, Vendor, LoyaltyProgram, LoyaltyCard, ProgramStats, Review — plain Codable structs
+├── Models/              # User (+ Role/UserMode), Cafe, LoyaltyProgram, LoyaltyCard,
+│                        #   ProgramStats, Review, CafePhoto, ContentReport — plain Codable structs
 ├── ViewModels/          # AuthenticationViewModel, ExploreViewModel, ProfileViewModel,
-│                        # QRCodeViewModel, LoyaltyCardViewModel, ReviewViewModel,
-│                        # VendorManagementViewModel, VendorDetailViewModel,
-│                        # CreateVendorViewModel
-├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView,
-│                        # CafeDetailView, LoyaltyCardView, ConfettiView,
-│                        # ReviewsView, WriteReviewView, CardView,
-│                        # VendorManagementView, VendorDetailView, CreateVendorView
-├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath + vendorManagementPath
+│                        #   QRCodeViewModel, LoyaltyCardViewModel, ReviewViewModel, ReportViewModel,
+│                        #   CafeManagementViewModel, CafeOwnerViewModel, CafePhotoViewModel,
+│                        #   CreateCafeViewModel
+├── Views/               # AppView, ExploreView, ScanView, QRCodeView, ProfileView, MoreView,
+│                        #   SettingsView, AboutView, NameSetupView, BusinessSignupView,
+│                        #   CafeDetailView, PhotoCarouselView, LoyaltyCardView, ConfettiView,
+│                        #   ReviewsView, WriteReviewView, ReportContentView, CardView,
+│                        #   CafeManagementView, CafeOwnerDetailView, CreateCafeView,
+│                        #   PhotoEditSlotsView, MailComposeView, SafariView
+├── AppNavigationState   # @Observable shared navigation state: selectedTab + explorePath + cafeManagementPath
 ├── AuthTokenStore       # @Observable JWT store (UserDefaults-backed); injected via @Environment(AuthTokenStore.self)
-├── APIClient            # Shared HTTP client — use APIClient.shared.get/post/patch; never call URLSession directly
+├── APIClient            # Shared HTTP client — use APIClient.shared.get/post/patch/delete; never call URLSession directly
 ├── CafeVMStore          # Keyed VM cache owned by ExploreView; provides stable LoyaltyCardViewModel /
-│                        # ReviewViewModel instances per cafe UUID so back-navigation reuses existing VMs
-├── AuthenticationService  # Google Sign-In → backend login flow
-├── Color+Ghibli         # Four-color palette: ghibliInk, ghibliSubtle, ghibliSand, ghibliBackground
-└── Config               # baseURL (localhost:8080 for simulator, Bonjour hostname for device)
+│                        #   ReviewViewModel instances per cafe UUID so back-navigation reuses existing VMs
+├── AuthenticationService  # Google + Apple Sign-In → backend login, account deletion
+├── Color+Claude         # Five-color palette: claudeInk, claudeSubtle, claudeSand, claudeBackground, claudeCrail
+└── Config               # baseURL (localhost:8080 for simulator, production Cloud Run URL for device)
 ```
 
 ### HTTP client
 
-All network requests go through `APIClient.shared`. It automatically injects the Bearer token and throws `APIClient.APIError` on non-2xx responses (with the server's `message` field if available). Never call `URLSession` directly in a ViewModel — always use `APIClient`.
+All network requests go through `APIClient.shared`. It automatically injects the Bearer token, throws `APIClient.APIError` on non-2xx responses (surfacing the server's `message` field), and clears the token on a 401. Never call `URLSession` directly in a ViewModel — always use `APIClient`.
 
-Use `JSONDecoder.api` (defined in `APIClient.swift`) for models that use snake_case keys and ISO 8601 dates (`LoyaltyCard`, `LoyaltyProgram`, `ProgramStats`, `Review`, `ReviewSummary`). Use a plain `JSONDecoder()` for models that define their own `CodingKeys` (`Cafe`, `Vendor`, `User`).
+Use `JSONDecoder.api` (defined in `APIClient.swift`) for models that use snake_case keys and ISO 8601 dates (`LoyaltyCard`, `LoyaltyProgram`, `ProgramStats`, `Review`, `ReviewSummary`). Use a plain `JSONDecoder()` for models that define their own `CodingKeys` (`Cafe`, `User`).
 
-`APIClient` exposes `get`, `post`, and `patch` methods. All three inject the Bearer token automatically.
+`APIClient` exposes `get`, `post`, `patch`, `delete`, and multipart upload helpers. All inject the Bearer token automatically.
 
 ### Navigation
 
-All navigation within the Explore tab goes through `AppNavigationState.explorePath` as `ExploreDestination` values. The five cases are:
+Navigation within the Explore tab goes through `AppNavigationState.explorePath` as `ExploreDestination` values; the cafe-management (Business) tab uses `cafeManagementPath` with `CafeManagementDestination`.
 
 ```swift
 enum ExploreDestination: Hashable {
@@ -160,15 +175,21 @@ enum ExploreDestination: Hashable {
     case loyaltyCard(Cafe)
     case writeReview(Cafe)
 }
+
+enum CafeManagementDestination: Hashable {
+    case cafeOwnerDetail(Cafe)
+    case createCafe
+    case cafeDetailOwner(Cafe)
+}
 ```
 
 ### Tab structure
 
-`AppView` renders tabs conditionally by `authViewModel.activeRole`:
-- **Customer**: Explore · Scan · Profile
-- **Business**: Vendors · QR Code · Profile
+`AppView` renders tabs conditionally by `authViewModel.activeMode` (a `UserMode` stored in `UserDefaults`):
+- **Customer**: Explore · Check-in (Scan) · Profile · More
+- **Business**: My Cafes · Check-in (QR Code) · Profile · More
 
-The Vendors tab (`VendorManagementView`) replaces Explore for business users. `QRCodeView` now only displays the QR code and handles refresh — program management has moved to `VendorDetailView`.
+The My Cafes tab (`CafeManagementView`) replaces Explore for business users. The Check-in tab shows `ScanView` (customer) or `QRCodeView` (business). The Profile tab carries the `Customer | Owner` mode picker; tapping Owner without the `BUSINESS` role opens `BusinessSignupView`. `QRCodeView` handles both dynamic and static codes; program management lives in `CafeOwnerDetailView`.
 
 ### ViewModel ownership
 **UI state ownership principle:** Keep `@State` as close to the leaf node as possible. Only lift state up when two or more sibling views genuinely need to share it. If a piece of state is only read and written by one view (or its private subviews), it belongs in that view — not in a parent, not in a ViewModel.
@@ -195,13 +216,13 @@ Do not introduce new color tokens. Map any new UI element to one of these four.
 
 Every view must apply `Color.claudeBackground.ignoresSafeArea()` as its page background and declare a navigation title. Title display mode follows screen type:
 
-**Root tab screens** (Explore, Scan, QR Code, Profile, My Vendors) — large title, no explicit display mode needed:
+**Root tab screens** (Explore, Check-in, Profile, More, My Cafes) — large title, no explicit display mode needed:
 ```swift
 .navigationTitle("Explore")
 .background(Color.claudeBackground.ignoresSafeArea())
 ```
 
-**Pushed detail screens** (Cafe Details, Loyalty Card, Reviews, Write a Review, Vendor Detail, New Venue) — inline title:
+**Pushed detail screens** (Cafe Details, Loyalty Card, Reviews, Write a Review, Cafe Owner Detail, New Cafe) — inline title:
 ```swift
 .navigationTitle("Cafe Details")
 .navigationBarTitleDisplayMode(.inline)

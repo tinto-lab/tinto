@@ -1,8 +1,8 @@
 # Tinto iOS
 
-iOS app for discovering and exploring coffee shops.
+iOS app for discovering coffee shops and collecting loyalty stamps.
 
-**Tech stack:** Swift · SwiftUI · MVVM (`@Observable`) · Google Sign-In SDK · iOS 17+
+**Tech stack:** Swift · SwiftUI · MVVM (`@Observable`) · Google Sign-In SDK · Sign in with Apple · iOS 17+
 
 ## Prerequisites
 
@@ -23,14 +23,10 @@ Xcode resolves Swift Package Manager dependencies automatically on first open.
 **2. Configure Google Sign-In:**
 
 - Create a project in [Google Cloud Console](https://console.cloud.google.com/) and enable Google Sign-In
-- Download `GoogleService-Info.plist` and add it to the Xcode target (it is git-ignored — do not commit it)
+- Download `GoogleService-Info.plist` and add it to the Xcode target (git-ignored — do not commit it)
 - Set the reverse client ID as a URL scheme in the Xcode target's Info tab
 
-**3. Point to the backend** — edit `Config.swift`:
-
-```swift
-static let baseURL = "http://<your-host>:8080"
-```
+**3. Backend URL** — `Config.swift` selects automatically: the simulator uses `http://localhost:8080`, device builds use the production Cloud Run URL. Edit `Config.swift` to change either.
 
 **4. Build and run** — select a simulator and press `Cmd+R`.
 
@@ -38,130 +34,134 @@ static let baseURL = "http://<your-host>:8080"
 
 ```
 TintoIOS/
-├── TintoIOSApp.swift                  # App entry point
-├── AppNavigationState.swift           # Shared nav state: selectedTab + explorePath + vendorManagementPath
-├── AuthenticationService.swift        # Google Sign-In + backend auth
-├── AuthTokenStore.swift               # JWT storage
-├── APIClient.swift                    # Shared HTTP client (get/post/patch) + JSONDecoder.api
-├── CafeVMStore.swift                  # Per-cafe VM cache (LoyaltyCardViewModel + ReviewViewModel)
-├── Config.swift                       # Base URL config (simulator vs device)
-├── Color+Ghibli.swift                 # Ghibli-themed color palette extension
+├── TintoIOSApp.swift              # App entry point
+├── AppNavigationState.swift       # Shared nav state: selectedTab + explorePath + cafeManagementPath
+├── AuthenticationService.swift    # Google / Apple Sign-In + backend auth, account deletion
+├── AuthTokenStore.swift           # JWT storage (UserDefaults-backed)
+├── APIClient.swift                # Shared HTTP client (get/post/patch/delete + multipart) + JSONDecoder.api
+├── CafeVMStore.swift              # Per-cafe VM cache (LoyaltyCardViewModel + ReviewViewModel)
+├── Config.swift                   # Base URL (simulator → localhost, device → production)
+├── Color+Claude.swift             # Color palette extension
+├── DecodingError+UserFacing.swift # Maps errors to user-facing messages
+├── PreviewMocks.swift             # SwiftUI preview fixtures
 ├── Views/
-│   ├── AppView.swift                  # Root tab view — Customer: Explore/Scan/Profile; Business: Vendors/QRCode/Profile
-│   ├── ProfileView.swift              # Sign-in / account / role switching
-│   ├── ExploreView.swift              # Cafe browsing + navigation stack
-│   ├── CafeDetailView.swift           # Cafe detail + action buttons (Write a Review, My Loyalty Card) + review row
-│   ├── LoyaltyCardView.swift          # Full-screen loyalty card (wallet-style card tile, slide-to-redeem, past rewards)
-│   ├── ReviewsView.swift              # Pushed view: review list for a vendor
-│   ├── WriteReviewView.swift          # Sheet: star picker + comment + submit
-│   ├── ConfettiView.swift             # CAEmitterLayer confetti burst
-│   ├── ScanView.swift                 # QR scan + check-in (Customer only)
-│   ├── QRCodeView.swift               # QR code display + refresh (Business only)
-│   ├── VendorManagementView.swift     # Vendor list (Business only — replaces Explore tab)
-│   ├── CreateVendorView.swift         # Form to register a new venue (name, contact, location)
-│   ├── VendorDetailView.swift         # All loyalty programs for a vendor; per-program stats, archive/restore, create new program
-│   └── CardView.swift                 # Reusable card component
+│   ├── AppView.swift              # Root TabView (mode-dependent) + session-expiry banner
+│   ├── ProfileView.swift          # Sign-in / account / Customer|Owner mode picker / delete account
+│   ├── NameSetupView.swift        # First-run sheet to set a display name
+│   ├── BusinessSignupView.swift   # Apply for the business (Owner) role
+│   ├── MoreView.swift             # Settings, About, Help & Support, Privacy, Terms
+│   ├── SettingsView.swift         # Appearance settings
+│   ├── AboutView.swift            # App info
+│   ├── MailComposeView.swift      # MFMailComposeViewController wrapper
+│   ├── SafariView.swift           # SFSafariViewController wrapper
+│   ├── ExploreView.swift          # Cafe browsing + Explore navigation stack
+│   ├── CafeDetailView.swift       # Cafe detail: photos, reviews, loyalty card, report
+│   ├── PhotoCarouselView.swift    # Swipeable cafe photo gallery
+│   ├── LoyaltyCardView.swift      # Wallet-style loyalty card, slide-to-redeem, past rewards
+│   ├── ReviewsView.swift          # Review list for a cafe
+│   ├── WriteReviewView.swift      # Star picker + comment + submit
+│   ├── ReportContentView.swift    # Report a review or photo
+│   ├── ConfettiView.swift         # CAEmitterLayer confetti burst
+│   ├── ScanView.swift             # QR scan + check-in (Customer mode)
+│   ├── QRCodeView.swift           # QR code display: dynamic + static (Business mode)
+│   ├── CafeManagementView.swift   # Owned cafe list (Business mode)
+│   ├── CreateCafeView.swift       # Register a new cafe (name, contact, location)
+│   ├── CafeOwnerDetailView.swift  # Loyalty programs + stats + archive/restore for a cafe
+│   ├── PhotoEditSlotsView.swift   # Owner photo upload/replace/delete grid
+│   └── CardView.swift             # Reusable card component
 ├── ViewModels/
-│   ├── AuthenticationViewModel.swift  # Auth state + active role (@Observable)
-│   ├── ExploreViewModel.swift         # Cafe list state
-│   ├── ProfileViewModel.swift         # Role management (add role)
-│   ├── QRCodeViewModel.swift          # QR token fetching + auto-refresh
-│   ├── LoyaltyCardViewModel.swift     # Loyalty card loading + redeem action
-│   ├── ReviewViewModel.swift          # Review summary, list fetching, submit
-│   ├── VendorManagementViewModel.swift # Owned vendor list
-│   ├── VendorDetailViewModel.swift    # Program list, archive/restore, per-program stats map
-│   └── CreateVendorViewModel.swift   # Vendor creation form state + CoreLocation
+│   ├── AuthenticationViewModel.swift # Auth state, active mode, refresh, account deletion
+│   ├── ExploreViewModel.swift        # Cafe list state
+│   ├── ProfileViewModel.swift        # Profile / name update
+│   ├── QRCodeViewModel.swift         # Dynamic + static QR token fetch / generate / regenerate / disable
+│   ├── LoyaltyCardViewModel.swift    # Loyalty card loading + redeem
+│   ├── ReviewViewModel.swift         # Review summary, list, submit
+│   ├── ReportViewModel.swift         # Submit content reports
+│   ├── CafeManagementViewModel.swift # Owned cafe list
+│   ├── CafeOwnerViewModel.swift      # Program list, archive/restore, per-program stats
+│   ├── CafePhotoViewModel.swift      # Photo list / upload / replace / delete
+│   └── CreateCafeViewModel.swift     # Cafe creation form + CoreLocation
 └── Models/
-    ├── User.swift
-    ├── Cafe.swift
-    ├── Vendor.swift                   # id, name + optional address/country/email/phoneNumber/instagramUrl/lat/lon
-    ├── LoyaltyProgram.swift           # id, vendorId, goalCount, active, createdAt
-    ├── LoyaltyCard.swift
-    ├── ProgramStats.swift             # activeCount / redeemableCount / redeemedCount
-    └── Review.swift                   # Review + ReviewSummary Codable structs
+    ├── User.swift            # id, email, name, roles ([Role]); Role is BUSINESS only. UserMode (customer/business)
+    ├── Cafe.swift            # id, name, address, country, contact, location, hasActiveLoyaltyProgram, staticQrEnabled
+    ├── LoyaltyProgram.swift  # id, vendorId, goalCount, active, createdAt
+    ├── LoyaltyCard.swift     # card + programStartedAt
+    ├── ProgramStats.swift    # activeCount / redeemableCount / redeemedCount
+    ├── Review.swift          # Review + ReviewSummary
+    ├── CafePhoto.swift       # photo metadata
+    └── ContentReport.swift   # report reasons + request
 ```
 
 ## Architecture
 
-MVVM with Swift's `@Observable` framework. Views inject view models via `@Environment`. All async work uses Swift concurrency (`async/await`).
+MVVM with Swift's `@Observable` framework. Views inject view models and shared stores via `@Environment`. All async work uses Swift concurrency (`async/await`).
 
-`AppNavigationState` is an `@Observable` class injected into the environment at the root. It owns the active tab (`selectedTab: AppTab`), the Explore stack (`explorePath: [ExploreDestination]`), and the Vendor Management stack (`vendorManagementPath: [VendorManagementDestination]`), enabling cross-tab navigation — for example, a successful check-in on the Scan tab switches to the Explore tab and pushes the cafe's detail view.
+**HTTP layer** — every request goes through `APIClient.shared`, which injects the Bearer token and converts non-2xx responses into typed `APIError` (surfacing the server's `message` field). On a `401` it clears the token. `JSONDecoder.api` handles snake_case keys and ISO 8601 dates; models with their own `CodingKeys` (`User`, `Cafe`) use a plain decoder.
+
+**Navigation** — `AppNavigationState` is `@Observable` and injected at the root. It owns the active tab (`selectedTab`), the Explore stack (`explorePath: [ExploreDestination]`), and the cafe-management stack (`cafeManagementPath: [CafeManagementDestination]`). This enables cross-tab navigation — e.g. a successful check-in switches to Explore and pushes the cafe's detail view.
+
+**ViewModel stability** — `CafeVMStore` (owned by `ExploreView`) keeps one `LoyaltyCardViewModel` and one `ReviewViewModel` per cafe UUID, so navigating back to a previously-visited cafe reuses the existing VM instead of re-fetching.
+
+## Tabs & Modes
+
+`AppView` renders a `TabView` whose tabs depend on the **active mode** (`UserMode`, stored in `UserDefaults`):
+
+| Active mode | Tabs |
+|-------------|------|
+| Customer | Explore · Check-in (scan) · Profile · More |
+| Business | My Cafes · Check-in (QR code) · Profile · More |
+
+Everyone is implicitly a customer. `BUSINESS` is an elevated role granted out of band (manual approval). The Profile tab shows a `Customer | Owner` picker that flips the active mode locally (no API call). Tapping **Owner** without the role opens `BusinessSignupView` to apply; once granted, the app picks it up on the next user refresh. `AuthenticationViewModel` holds both `currentUser` (roles from the backend) and `activeMode`.
 
 ## Authentication
 
-Sign-in is handled in the **Profile tab** via Google Sign-In. On first login the backend creates the account (`isNewUser: true`); subsequent logins return the existing account. The JWT is stored in `AuthTokenStore` and attached to all authenticated requests.
+Sign-in lives in the **Profile tab** via Google or Apple. On first login the backend creates the account (`isNewUser: true`). The JWT is stored in `AuthTokenStore` and attached to all authenticated requests. A first-run user with no display name is shown `NameSetupView` (which calls `PATCH /users/{id}`).
 
-New accounts are created with the `CUSTOMER` role by default.
+`AppView` watches the token's expiry: it shows a "session expires soon" banner with a one-tap renew within 5 minutes of expiry, and resets to the sign-in screen if the token has already expired or is cleared by a `401`. When the app returns to the foreground it refreshes the current user (`GET /users/{id}`).
+
+**Account deletion** — Profile → Delete Account calls `deleteAccount`, which (for Apple users) re-authenticates to obtain a revocation code, calls `DELETE /users/{id}` (with `?appleCode=` when present), disconnects the Google session, and signs out locally.
 
 ## QR Check-In (Customer mode)
 
-The **Scan tab** is visible only when the active role is `CUSTOMER`. It opens the camera via VisionKit's `DataScannerViewController` and listens for QR codes.
+The **Check-in tab** opens the camera via VisionKit's `DataScannerViewController`. When a QR code is detected, scanning pauses and a sheet shows the cafe name and a **Check In!** button. Tapping it:
 
-When a QR code is detected, scanning pauses and a sheet slides up showing the cafe name and a **Check In!** button. Tapping it:
+1. Verifies the JWT signature (RS256) against the backend's public key, embedded in the app in PKCS#1 form.
+2. POSTs the token to `POST /check-in`.
+3. On success: fetches the cafe (`GET /vendors/{id}`), switches to Explore, and pushes `CafeDetailView` with a confetti animation.
 
-1. Verifies the JWT signature using RS256 (RSA-SHA256) against the backend's public key, which is embedded in the app in PKCS#1 format.
-2. POSTs the token to `POST /check-in` with a `Bearer` auth header.
-3. On success: fetches the full cafe details from `GET /vendors/{id}`, then switches to the Explore tab and navigates to `CafeDetailView` with a confetti celebration animation.
-
-Cancelling or encountering an error dismisses the sheet and resumes scanning.
-
-**Error states shown in the sheet:**
-
-| Source | Error |
-|--------|-------|
-| Client (malformed JWT) | "The QR code does not contain a valid token." |
-| Client (bad signature) | "QR code signature is invalid." |
-| Server | Message from `{ "message": "..." }` response body verbatim (e.g. "QR code has expired", "QR code has already been used") |
-
-Server errors are decoded from the JSON response body and displayed directly — no hardcoded strings for server-side failures.
-
-To generate test QR codes see the backend dev tools section.
-
-## Vendor Management (Business mode)
-
-The **Vendors tab** replaces the Explore tab when the active role is `BUSINESS`. It lists all vendors owned by the authenticated user (`GET /vendors/mine`). A `+` toolbar button (and a CTA on the empty state) opens `CreateVendorView`, a form for registering a new venue — name (required), Instagram URL, email, phone, address, country, and optional GPS location via `CLLocationManager`. On save it calls `POST /vendors` and navigates directly into the new vendor's detail.
-
-Tapping a vendor pushes `VendorDetailView`, which shows all loyalty programs for that vendor (fetched from `GET /loyalty/programs/{vendorId}/all`), newest first. Each program row shows:
-
-- Goal count and creation date
-- Active / Archived badge
-- Per-program card counts (active, redeemable, redeemed) from `GET /loyalty/programs/{programId}/stats`
-- Archive or Restore inline button (`PATCH /loyalty/programs/{programId}`)
-
-A `+` toolbar button opens a sheet to create a new program (`POST /loyalty/programs`). Creating a new program never modifies an existing one — each program is immutable once created.
+Client errors (malformed token → "The QR code does not contain a valid token."; bad signature → "QR code signature is invalid.") and server errors (the `{ "message": ... }` body, verbatim) are shown in the sheet.
 
 ## QR Code Display (Business mode)
 
-The **QR Code tab** is visible only when the active role is `BUSINESS`. It fetches the authenticated user's vendors from `GET /vendors/mine`, lets them select one from a dropdown (if they own more than one), then fetches a signed JWT from `GET /vendors/{id}/qr-token` and renders it as a QR code.
+The **Check-in tab** in Business mode shows the cafe's QR code. It fetches the owner's cafes (`GET /vendors/mine`), lets them pick one, and displays either:
 
-Tokens are valid for 10 minutes. After each successful fetch, the app schedules a one-shot 9-minute timer to request a fresh token — keeping the displayed code valid without manual intervention. A manual **Refresh** button is also available.
+- a **dynamic** code from `GET /vendors/{id}/qr-token` (valid 10 minutes; auto-refreshed before expiry, plus a manual Refresh), or
+- a **static** code (`GET`/`POST /vendors/{id}/static-qr-token`) that never expires — suitable for printing. The owner can generate it, **regenerate** it (`.../regenerate`, invalidating the old printed code), or disable it (`DELETE`).
+
+## Cafe Management (Business mode)
+
+The **My Cafes tab** lists cafes owned by the user (`GET /vendors/mine`). A `+` button (and the empty-state CTA) opens `CreateCafeView` — name (required), Instagram URL, email, phone, address, country, and optional GPS via `CLLocationManager` — which calls `POST /vendors`.
+
+Tapping a cafe pushes `CafeOwnerDetailView`, showing all loyalty programs (`GET /loyalty/programs/{vendorId}/all`), newest first. Each program row shows its goal count, creation date, Active/Archived badge, per-program card counts (`GET /loyalty/programs/{programId}/stats`), and an Archive/Restore button (`PATCH /loyalty/programs/{programId}`). A `+` creates a new program (`POST /loyalty/programs`). Owners manage cafe photos via `PhotoEditSlotsView` (upload/replace/delete).
 
 ## Loyalty Cards (Customer mode)
 
-`CafeDetailView` shows a **My Loyalty Card** button next to **Write a Review** for authenticated customers. A sky-blue badge dot appears on the button when a reward is redeemable. Tapping it pushes `LoyaltyCardView`.
+`CafeDetailView` shows a **My Loyalty Card** button (with a badge dot when a reward is redeemable). It pushes `LoyaltyCardView`, which loads the customer's cards for that cafe (`GET /loyalty/cards/mine?vendorId=`) and renders Wallet-style tiles:
 
-`LoyaltyCardView` loads the customer's cards for that vendor via `GET /loyalty/cards/mine?vendorId=` (no status filter — returns all). Cards are displayed as Apple Wallet-style tiles (`LoyaltyCardTile`) with a credit-card aspect ratio:
+- **Active** — stamp grid of filled/outlined cup icons; footer shows "Since [Month Year] · N stamps to go" using `programStartedAt`.
+- **Redeemable** — full grid with a slide-to-redeem bar; dragging past ~90% calls `POST /loyalty/cards/{cardId}/redeem` (spinner until the server confirms, then the card moves to Past Rewards).
+- **Past Rewards** — redeemed cards, dimmed, "Since [Month Year] · Redeemed ✓".
 
-- **Active card** — stamp grid with filled/outlined coffee cup icons; bottom bar shows "Since [Month Year] · N stamps to go" where the date is the program's creation date (`programStartedAt`)
-- **Redeemable card** — same stamp grid (fully filled); bottom bar replaced by a slide-to-unlock bar ("Reward ready. Slide to redeem"). Dragging the thumb past 90% of the bar width calls `POST /loyalty/cards/{cardId}/redeem`; releasing early snaps the thumb back. A spinner replaces the thumb while the request is in flight — the card only moves to Past Rewards once the server confirms.
-- **Past Rewards** — redeemed cards are shown below in a dimmed style with "Since [Month Year] · Redeemed ✓"
-
-`CafeDetailView` pre-loads `GET /loyalty/cards/mine?vendorId=X&status=active&status=redeemable` (badge needs only live cards). `LoyaltyCardView` re-fetches with no status filter when it appears, overwriting the badge-scoped data with full history.
-
-`LoyaltyCard` decodes `programStartedAt: Date` from the ISO 8601 response field. The decoder in `LoyaltyCardViewModel` uses a custom `dateDecodingStrategy` with `ISO8601DateFormatter` (`.withInternetDateTime` + `.withFractionalSeconds`).
+`LoyaltyCard.programStartedAt` decodes from the ISO 8601 response field (formatter with `.withFractionalSeconds`).
 
 ## Reviews
 
-`CafeDetailView` shows a two-column review summary row below the cafe title — `★ 4.9 | 39 reviews` (or `★ - | 0 reviews` when none exist). Tapping it navigates to `ReviewsView`, which lists all reviews with reviewer name, star rating, date, and optional comment.
+`CafeDetailView` shows a summary row (`★ 4.9 | 39 reviews`, or `★ - | 0 reviews`) below the cafe title; tapping it opens `ReviewsView`. A **Write a Review** action opens `WriteReviewView` (star rating 1–5 required, optional comment). Any authenticated user may submit multiple reviews per cafe; the list and summary refresh after submission.
 
-A **Write a Review** chip is always visible on the detail page. Tapping it opens `WriteReviewView` as a sheet, where the customer selects a star rating (1–5, required) and optionally adds a comment. Any authenticated user may submit a review; multiple reviews per vendor are allowed.
+## Photos & Reporting
 
-After a successful submission the review list and summary update automatically.
+Cafe photos appear in a `PhotoCarouselView` on `CafeDetailView`, loaded from `GET /vendors/{vendorId}/photos` and fetched via each photo's `/content` URL. Customers can report a review or photo through `ReportContentView` (`POST /reports`); a single report hides the content immediately, in line with App Store Guideline 1.2.
 
-## Mode Switching
+## Color palette
 
-Every user is implicitly a customer; `BUSINESS` is an elevated role granted via approval (see `User.roles` / `User.isBusiness`). The Profile tab shows a segmented picker (`Customer | Owner`) that controls the **active mode** (`UserMode`) — which mode the app runs in. Switching mode is a local, instant state change stored in `UserDefaults`; no API call is made.
-
-If the user taps "Owner" without the BUSINESS role, the in-app business signup sheet (`BusinessSignupView`) appears so they can apply. The role is granted out of band (manual approval), after which the app picks it up on the next user refresh.
-
-`AuthenticationViewModel` holds both `currentUser` (roles from the backend) and `activeMode` (the locally selected mode).
+Defined in `Color+Claude.swift` — use only these tokens: `claudeInk` (primary text / interactive fills), `claudeSubtle` (secondary text, muted icons, stars), `claudeSand` (input/track fills), `claudeBackground` (page/card backgrounds), `claudeCrail` (terracotta accent).
