@@ -11,6 +11,9 @@ import java.util.UUID
 
 data class UpsertResult(val user: User, val isNewUser: Boolean)
 
+/** Internal lookup result for email/password login: just the bits needed to verify and build the User. */
+data class PasswordLogin(val userId: UUID, val passwordHash: String)
+
 @ApplicationScoped
 class UserRepository(
     private val client: Pool
@@ -115,6 +118,42 @@ class UserRepository(
                 }
             }
         }.awaitSuspending()
+    }
+
+    /**
+     * Create an email/password account (provider = 'EMAIL', provider_id = lowercased email).
+     * Returns null if an EMAIL account with this email already exists (the existing
+     * UNIQUE (provider, provider_id) index catches it), so callers can map to a 409.
+     */
+    suspend fun createWithPassword(email: String, passwordHash: String, name: String?): User? {
+        val rows = client.preparedQuery(
+            """
+            INSERT INTO users (email, name, provider, provider_id, password_hash)
+            VALUES ($1, $2, 'EMAIL', $3, $4)
+            ON CONFLICT (provider, provider_id) DO NOTHING
+            RETURNING id, email, name, provider, provider_id, created_at
+            """.trimIndent()
+        ).execute(Tuple.of(email, name, email, passwordHash)).awaitSuspending()
+        val row = rows.firstOrNull() ?: return null
+        return User(
+            id = row.getUUID("id"),
+            email = row.getString("email"),
+            name = row.getString("name"),
+            provider = row.getString("provider"),
+            providerId = row.getString("provider_id"),
+            roles = emptyList(),
+            createdAt = row.getOffsetDateTime("created_at"),
+        )
+    }
+
+    /** Look up the stored password hash for an EMAIL account by email (already normalized). */
+    suspend fun findPasswordLoginByEmail(email: String, txClient: SqlClient? = null): PasswordLogin? {
+        val rows = (txClient ?: client).preparedQuery(
+            "SELECT id, password_hash FROM users WHERE provider = 'EMAIL' AND provider_id = $1"
+        ).execute(Tuple.of(email)).awaitSuspending()
+        val row = rows.firstOrNull() ?: return null
+        val hash = row.getString("password_hash") ?: return null
+        return PasswordLogin(userId = row.getUUID("id"), passwordHash = hash)
     }
 
     suspend fun addRole(userId: UUID, role: Role, txClient: SqlClient? = null) {

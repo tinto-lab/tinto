@@ -6,6 +6,8 @@ protocol AuthenticationServiceProtocol {
     func signInWithGoogle() async throws -> AuthenticationService.SignInResult
     func signInWithApple() async throws -> AuthenticationService.SignInResult
     func signInWithAppleToken(idToken: String) async throws -> AuthenticationService.SignInResult
+    func register(email: String, password: String, name: String?) async throws -> AuthenticationService.SignInResult
+    func loginWithEmail(email: String, password: String) async throws -> AuthenticationService.SignInResult
     func signOut()
     func performAppleSignInForRevocation() async throws -> (idToken: String, authorizationCode: String?)
     func deleteAccount(userId: UUID, appleCode: String?) async throws
@@ -59,6 +61,34 @@ class AuthenticationService: AuthenticationServiceProtocol {
 
     func signInWithAppleToken(idToken: String) async throws -> SignInResult {
         let authResponse = try await backendLogin(provider: "apple", idToken: idToken)
+        AuthTokenStore.shared.token = authResponse.token
+
+        let user = User(
+            id: UUID(uuidString: authResponse.userId) ?? UUID(),
+            email: authResponse.email,
+            name: authResponse.name,
+            roles: authResponse.roles
+        )
+        return SignInResult(user: user, isNewUser: authResponse.isNewUser)
+    }
+
+    // MARK: - Email / Password
+
+    func register(email: String, password: String, name: String?) async throws -> SignInResult {
+        try await emailAuth(path: "/auth/register", body: ["email": email, "password": password, "name": name])
+    }
+
+    func loginWithEmail(email: String, password: String) async throws -> SignInResult {
+        try await emailAuth(path: "/auth/login/email", body: ["email": email, "password": password])
+    }
+
+    private func emailAuth(path: String, body: [String: String?]) async throws -> SignInResult {
+        guard let url = URL(string: "\(Config.baseURL)\(path)") else {
+            throw AuthenticationError.failed("Invalid auth URL")
+        }
+        let json = try JSONEncoder().encode(body)
+        let data = try await APIClient.shared.post(url, json: json)
+        let authResponse = try JSONDecoder().decode(BackendAuthResponse.self, from: data)
         AuthTokenStore.shared.token = authResponse.token
 
         let user = User(
