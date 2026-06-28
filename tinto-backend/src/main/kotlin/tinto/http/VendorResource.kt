@@ -82,7 +82,7 @@ class VendorResource(
     ): QrTokenResponse {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(id, userId)) throw ForbiddenException()
         if (!vendor.staticQrEnabled) throw NotFoundException()
         val jti = vendorStaticQrRepository.findJti(id) ?: throw NotFoundException()
         val token = signStaticJwt(vendor, jti)
@@ -99,7 +99,7 @@ class VendorResource(
     ): QrTokenResponse {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(id, userId)) throw ForbiddenException()
         val existingJti = vendorStaticQrRepository.findJti(id)
         val jti = existingJti ?: UUID.randomUUID().toString()
         if (existingJti == null) vendorStaticQrRepository.upsert(id, jti)
@@ -118,7 +118,7 @@ class VendorResource(
     ): QrTokenResponse {
         val userId = UUID.fromString(sc.userPrincipal.name)
         val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        if (!vendorRepository.isOwner(id, userId)) throw ForbiddenException()
         val newJti = UUID.randomUUID().toString()
         vendorStaticQrRepository.upsert(id, newJti)
         vendorRepository.setStaticQrEnabled(id, true)
@@ -135,8 +135,8 @@ class VendorResource(
         @Context sc: SecurityContext,
     ): Vendor {
         val userId = UUID.fromString(sc.userPrincipal.name)
-        val vendor = vendorRepository.findById(id) ?: throw NotFoundException()
-        if (vendor.ownerId != userId) throw ForbiddenException()
+        vendorRepository.findById(id) ?: throw NotFoundException()
+        if (!vendorRepository.isOwner(id, userId)) throw ForbiddenException()
         return vendorRepository.setStaticQrEnabled(id, false) ?: throw NotFoundException()
     }
 
