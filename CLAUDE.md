@@ -21,7 +21,7 @@ tinto/
 ```
 src/main/kotlin/tinto/
 ├── auth/          # AuthResource, AuthService, TokenVerifier, AppleRevocationService
-│                  #   (OAuth + email/password → Tinto JWT; BCrypt via at.favre.lib:bcrypt)
+│                  #   (OAuth + email/password → Tinto JWT; BCrypt via quarkus-elytron-security-common)
 ├── repository/    # UserRepository, VendorRepository, VendorStaticQrRepository, CheckInRepository,
 │                  #   LoyaltyProgramRepository, LoyaltyCardRepository, VendorReviewRepository,
 │                  #   VendorPhotoRepository, ContentReportRepository

@@ -1,12 +1,16 @@
 package tinto.auth
 
-import at.favre.lib.crypto.bcrypt.BCrypt
 import com.fasterxml.jackson.annotation.JsonProperty
+import io.quarkus.elytron.security.common.BcryptUtil
 import io.smallrye.jwt.build.Jwt
 import jakarta.enterprise.context.ApplicationScoped
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import jakarta.ws.rs.ClientErrorException
 import jakarta.ws.rs.core.Response
+import org.wildfly.security.password.PasswordFactory
+import org.wildfly.security.password.WildFlyElytronPasswordProvider
+import org.wildfly.security.password.interfaces.BCryptPassword
+import org.wildfly.security.password.util.ModularCrypt
 import tinto.model.Role
 import tinto.model.User
 import tinto.repository.UpsertResult
@@ -67,7 +71,7 @@ class AuthService(
         }
         val name = request.name?.trim()?.takeIf { it.isNotBlank() }
 
-        val passwordHash = BCrypt.withDefaults().hashToString(BCRYPT_COST, request.password.toCharArray())
+        val passwordHash = BcryptUtil.bcryptHash(request.password, BCRYPT_COST)
         val user = userRepository.createWithPassword(email = email, passwordHash = passwordHash, name = name)
             ?: throw clientError(409, "An account with this email already exists.")
 
@@ -81,9 +85,9 @@ class AuthService(
         // so response timing doesn't reveal whether the email exists. Both the
         // unknown-email and wrong-password paths return an identical generic 401.
         val matches = if (login != null) {
-            BCrypt.verifyer().verify(request.password.toCharArray(), login.passwordHash).verified
+            verifyPassword(request.password, login.passwordHash)
         } else {
-            BCrypt.verifyer().verify(request.password.toCharArray(), DUMMY_HASH)
+            verifyPassword(request.password, DUMMY_HASH)
             false
         }
         val user = if (matches) userRepository.findById(login!!.userId) else null
@@ -91,6 +95,15 @@ class AuthService(
             throw clientError(401, "Invalid email or password.")
         }
         return authResponse(user, isNewUser = false)
+    }
+
+    /** Verify a plaintext password against a stored bcrypt Modular Crypt Format hash via Elytron. */
+    private fun verifyPassword(password: String, storedHash: String): Boolean = try {
+        val factory = PasswordFactory.getInstance(BCryptPassword.ALGORITHM_BCRYPT, ELYTRON_PROVIDER)
+        val stored = factory.translate(ModularCrypt.decode(storedHash))
+        factory.verify(stored, password.toCharArray())
+    } catch (_: Exception) {
+        false
     }
 
     /** Build a JSON error response (`{"message": ...}`) the iOS APIClient can surface verbatim. */
@@ -122,9 +135,10 @@ class AuthService(
         private const val MIN_PASSWORD_LENGTH = 8
         private const val BCRYPT_COST = 12
         private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
-        // A valid BCrypt hash used only to keep failed-login timing constant when no
+        private val ELYTRON_PROVIDER = WildFlyElytronPasswordProvider()
+        // A valid bcrypt hash used only to keep failed-login timing constant when no
         // account exists. Generated at load time so it's always well-formed. Not a real credential.
-        private val DUMMY_HASH =
-            BCrypt.withDefaults().hashToString(BCRYPT_COST, "tinto-timing-equalizer".toCharArray()).toCharArray()
+        private val DUMMY_HASH: String =
+            BcryptUtil.bcryptHash("tinto-timing-equalizer", BCRYPT_COST)
     }
 }
