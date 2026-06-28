@@ -95,6 +95,39 @@ class AuthenticationViewModel {
     }
 
     @MainActor
+    func signUpWithEmail(email: String, password: String, name: String?) async {
+        await emailAuth { try await self.authService.register(email: email, password: password, name: name) }
+    }
+
+    @MainActor
+    func signInWithEmail(email: String, password: String) async {
+        await emailAuth { try await self.authService.loginWithEmail(email: email, password: password) }
+    }
+
+    @MainActor
+    private func emailAuth(_ action: () async throws -> AuthenticationService.SignInResult) async {
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            let result = try await action()
+            currentUser = result.user
+            isNewUser = result.isNewUser
+            saveUser(result.user)
+            UserDefaults.standard.set("email", forKey: loginProviderKey)
+            if activeMode == nil || (activeMode == .business && !result.user.isBusiness) {
+                activeMode = .customer
+                saveActiveMode()
+            }
+        } catch {
+            errorMessage = error.userFacingMessage
+            print("Email auth failed: \(error)")
+        }
+
+        isLoading = false
+    }
+
+    @MainActor
     func signInWithAppleToken(idToken: String) async throws {
         let result = try await authService.signInWithAppleToken(idToken: idToken)
         currentUser = result.user

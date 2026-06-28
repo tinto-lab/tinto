@@ -144,4 +144,161 @@ class AuthResourceTest {
             .then()
             .statusCode(400)
     }
+
+    // MARK: - Email/password registration
+
+    @Test
+    fun `POST auth register creates account and returns JWT`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"new@example.com","password":"hunter2hunter","name":"New"}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(200)
+            .body("token", notNullValue())
+            .body("userId", notNullValue())
+            .body("email", org.hamcrest.CoreMatchers.equalTo("new@example.com"))
+            .body("name", org.hamcrest.CoreMatchers.equalTo("New"))
+            .body("isNewUser", org.hamcrest.CoreMatchers.equalTo(true))
+            .body("roles.size()", org.hamcrest.CoreMatchers.equalTo(0))
+    }
+
+    @Test
+    fun `POST auth register normalizes email to lowercase`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"MixedCase@Example.com","password":"hunter2hunter","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(200)
+            .body("email", org.hamcrest.CoreMatchers.equalTo("mixedcase@example.com"))
+    }
+
+    @Test
+    fun `POST auth register with duplicate email returns 409`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"dupe@example.com","password":"hunter2hunter","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(200)
+
+        // Same email, different case — still a duplicate after normalization.
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"DUPE@example.com","password":"anotherpass","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(409)
+    }
+
+    @Test
+    fun `POST auth register with short password returns 400 with explanatory message`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"shortpw@example.com","password":"short","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(400)
+            .body("message", org.hamcrest.CoreMatchers.equalTo("Password must be at least 8 characters."))
+    }
+
+    @Test
+    fun `POST auth register with malformed email returns 400 with explanatory message`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"not-an-email","password":"hunter2hunter","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(400)
+            .body("message", org.hamcrest.CoreMatchers.equalTo("Please enter a valid email address."))
+    }
+
+    @Test
+    fun `POST auth register with blank password returns 400`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"blankpw@example.com","password":"","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(400)
+    }
+
+    // MARK: - Email/password login
+
+    @Test
+    fun `POST auth login email with correct password returns JWT`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"login@example.com","password":"hunter2hunter","name":"L"}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(200)
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"login@example.com","password":"hunter2hunter"}""")
+            .`when`().post("/auth/login/email")
+            .then()
+            .statusCode(200)
+            .body("token", notNullValue())
+            .body("email", org.hamcrest.CoreMatchers.equalTo("login@example.com"))
+            .body("isNewUser", org.hamcrest.CoreMatchers.equalTo(false))
+    }
+
+    @Test
+    fun `POST auth login email is case-insensitive on email`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"casey@example.com","password":"hunter2hunter","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(200)
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"Casey@Example.com","password":"hunter2hunter"}""")
+            .`when`().post("/auth/login/email")
+            .then()
+            .statusCode(200)
+    }
+
+    @Test
+    fun `POST auth login email with wrong password returns generic 401`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"wrongpw@example.com","password":"hunter2hunter","name":null}""")
+            .`when`().post("/auth/register")
+            .then()
+            .statusCode(200)
+
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"wrongpw@example.com","password":"not-the-password"}""")
+            .`when`().post("/auth/login/email")
+            .then()
+            .statusCode(401)
+            .body("message", org.hamcrest.CoreMatchers.equalTo("Invalid email or password."))
+    }
+
+    @Test
+    fun `POST auth login email with unknown email returns identical generic 401`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"nobody@example.com","password":"hunter2hunter"}""")
+            .`when`().post("/auth/login/email")
+            .then()
+            .statusCode(401)
+            .body("message", org.hamcrest.CoreMatchers.equalTo("Invalid email or password."))
+    }
+
+    @Test
+    fun `POST auth login email with blank password returns 400`() {
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"email":"blank@example.com","password":""}""")
+            .`when`().post("/auth/login/email")
+            .then()
+            .statusCode(400)
+    }
 }

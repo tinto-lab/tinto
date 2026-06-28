@@ -30,9 +30,15 @@ struct AppView: View {
                     isRenewing: authViewModel.isLoading,
                     onRenew: {
                         Task {
-                            if authViewModel.loginProvider == "apple" {
+                            switch authViewModel.loginProvider {
+                            case "apple":
                                 await authViewModel.signInWithApple()
-                            } else {
+                            case "email":
+                                // No stored password to silently re-authenticate with:
+                                // reset auth state and send the user to the sign-in screen.
+                                authViewModel.handleSessionExpiry()
+                                navigationState.selectedTab = .profile
+                            default:
                                 await authViewModel.signInWithGoogle()
                             }
                         }

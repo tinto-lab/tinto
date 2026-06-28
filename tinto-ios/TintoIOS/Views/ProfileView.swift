@@ -17,6 +17,7 @@ struct ProfileView: View {
     @State private var showBusinessSignup = false
     @State private var showDeleteConfirmation = false
     @State private var showNameEdit = false
+    @State private var showEmailAuth = false
 
     init(apiClient: APIClientProtocol = APIClient.shared) {
         self._profileViewModel = State(initialValue: ProfileViewModel(apiClient: apiClient))
@@ -169,18 +170,28 @@ struct ProfileView: View {
                         .padding(.horizontal, 40)
                 }
 
-                Text("Don't have an account? Sign up above.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
+                // Email/password is a secondary path — kept deliberately muted so
+                // Apple/Google remain the primary, recommended options.
+                Button {
+                    authViewModel.errorMessage = nil
+                    showEmailAuth = true
+                } label: {
+                    Text("Sign in with email")
+                        .font(.footnote)
+                        .foregroundStyle(Color.claudeSubtle)
+                        .underline()
+                }
+                .padding(.top, 4)
             }
             .padding(.bottom, 48)
         }
         .background(Color.claudeBackground.ignoresSafeArea())
         .navigationTitle("")
+        .sheet(isPresented: $showEmailAuth) {
+            EmailAuthSheet()
+        }
         .overlay {
-            if authViewModel.isLoading {
+            if authViewModel.isLoading && !showEmailAuth {
                 Color.claudeInk.opacity(0.3)
                     .ignoresSafeArea()
                 ProgressView()
@@ -227,6 +238,160 @@ struct ProfileView: View {
                 // Ignore cancellation
             } else {
                 authViewModel.errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+// MARK: - Email / Password Sheet
+
+private let emailPasswordMinLength = 8
+
+/// Secondary email + password sign-in / registration flow, presented as a sheet so
+/// it stays out of the way of the primary Apple/Google options. Owns all of its
+/// field state locally (per the UI-state-ownership rule) and reaches the auth view
+/// model through the environment. Surfaces server errors prominently and dismisses
+/// itself on a successful sign-in.
+private struct EmailAuthSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AuthenticationViewModel.self) private var authViewModel
+
+    @State private var email = ""
+    @State private var password = ""
+    @State private var name = ""
+    @State private var isRegistering = false
+    @State private var isSubmitting = false
+
+    private var canSubmit: Bool {
+        !email.trimmingCharacters(in: .whitespaces).isEmpty
+            && !password.isEmpty
+            && !isSubmitting
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Picker("", selection: $isRegistering) {
+                        Text("Sign In").tag(false)
+                        Text("Create Account").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: isRegistering) { _, _ in authViewModel.errorMessage = nil }
+
+                    if isRegistering {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(Color.claudeCrail)
+                            Text("Tinto can't reset forgotten passwords yet. If you lose this password, getting back into your account needs manual review, takes time, and isn't guaranteed. For the most reliable access, sign in with Apple or Google instead.")
+                                .font(.footnote)
+                                .foregroundStyle(Color.claudeInk)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(12)
+                        .background(Color.claudeSand)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    if isRegistering {
+                        field("Name (optional)", text: $name)
+                            .textContentType(.name)
+                    }
+
+                    field("Email", text: $email)
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+
+                    field("Password", text: $password, secure: true)
+                        .textContentType(isRegistering ? .newPassword : .password)
+
+                    if isRegistering {
+                        Text("Use at least \(emailPasswordMinLength) characters.")
+                            .font(.caption)
+                            .foregroundStyle(Color.claudeSubtle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    if let errorMessage = authViewModel.errorMessage {
+                        Text(errorMessage)
+                            .font(.callout)
+                            .foregroundStyle(Color.claudeCrail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color.claudeSand)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    Button(action: submit) {
+                        ZStack {
+                            Text(isRegistering ? "Create Account" : "Sign In")
+                                .opacity(isSubmitting ? 0 : 1)
+                            if isSubmitting {
+                                ProgressView().tint(Color.claudeBackground)
+                            }
+                        }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.claudeBackground)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Color.claudeInk.opacity(canSubmit ? 1 : 0.4))
+                        .clipShape(Capsule())
+                    }
+                    .disabled(!canSubmit)
+                    .padding(.top, 4)
+                }
+                .padding(24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Color.claudeBackground.ignoresSafeArea())
+            .navigationTitle(isRegistering ? "Create Account" : "Sign In")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .tint(Color.claudeInk)
+                }
+            }
+        }
+        .onDisappear { authViewModel.errorMessage = nil }
+    }
+
+    private func field(_ placeholder: String, text: Binding<String>, secure: Bool = false) -> some View {
+        Group {
+            if secure {
+                SecureField(placeholder, text: text)
+            } else {
+                TextField(placeholder, text: text)
+            }
+        }
+        .foregroundStyle(Color.claudeInk)
+        .padding(.horizontal, 16)
+        .frame(height: 50)
+        .background(Color.claudeSand)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func submit() {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespaces)
+        let trimmedName = name.trimmingCharacters(in: .whitespaces)
+        Task {
+            isSubmitting = true
+            authViewModel.errorMessage = nil
+            if isRegistering {
+                await authViewModel.signUpWithEmail(
+                    email: trimmedEmail,
+                    password: password,
+                    name: trimmedName.isEmpty ? nil : trimmedName
+                )
+            } else {
+                await authViewModel.signInWithEmail(email: trimmedEmail, password: password)
+            }
+            isSubmitting = false
+            // Success flips authentication on; close the sheet so the authenticated UI shows.
+            if authViewModel.isAuthenticated {
+                dismiss()
             }
         }
     }

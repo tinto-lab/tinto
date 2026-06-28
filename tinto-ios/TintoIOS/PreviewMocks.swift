@@ -115,6 +115,40 @@ class MockAuthenticationService: AuthenticationServiceProtocol {
         return AuthenticationService.SignInResult(user: user, isNewUser: false)
     }
 
+    func register(email: String, password: String, name: String?) async throws -> AuthenticationService.SignInResult {
+        if let error = signInError {
+            throw error
+        }
+        if let result = signInResult {
+            return result
+        }
+
+        let user = User(
+            id: UUID(),
+            email: email,
+            name: name,
+            roles: []
+        )
+        return AuthenticationService.SignInResult(user: user, isNewUser: true)
+    }
+
+    func loginWithEmail(email: String, password: String) async throws -> AuthenticationService.SignInResult {
+        if let error = signInError {
+            throw error
+        }
+        if let result = signInResult {
+            return result
+        }
+
+        let user = User(
+            id: UUID(),
+            email: email,
+            name: "Jane",
+            roles: []
+        )
+        return AuthenticationService.SignInResult(user: user, isNewUser: false)
+    }
+
     func signOut() {
         // No-op for mocks
     }

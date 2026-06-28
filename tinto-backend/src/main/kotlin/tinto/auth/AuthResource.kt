@@ -23,4 +23,26 @@ class AuthResource(
         }
         return authService.login(request)
     }
+
+    @POST
+    @Path("/register")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun register(request: RegisterRequest): AuthResponse {
+        if (request.email.isBlank() || request.password.isBlank()) {
+            throw BadRequestException("email and password are required")
+        }
+        return authService.register(request)
+    }
+
+    @POST
+    @Path("/login/email")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    suspend fun loginWithPassword(request: PasswordLoginRequest): AuthResponse {
+        if (request.email.isBlank() || request.password.isBlank()) {
+            throw BadRequestException("email and password are required")
+        }
+        return authService.loginWithPassword(request)
+    }
 }

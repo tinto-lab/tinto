@@ -20,7 +20,8 @@ tinto/
 
 ```
 src/main/kotlin/tinto/
-├── auth/          # AuthResource, AuthService, TokenVerifier, AppleRevocationService (OAuth → Tinto JWT)
+├── auth/          # AuthResource, AuthService, TokenVerifier, AppleRevocationService
+│                  #   (OAuth + email/password → Tinto JWT; BCrypt via at.favre.lib:bcrypt)
 ├── repository/    # UserRepository, VendorRepository, VendorStaticQrRepository, CheckInRepository,
 │                  #   LoyaltyProgramRepository, LoyaltyCardRepository, VendorReviewRepository,
 │                  #   VendorPhotoRepository, ContentReportRepository
@@ -40,6 +41,7 @@ src/main/resources/
 ├── publicKey.pem            # RSA public key for verifying JWTs (git-ignored)
 └── db/migration/            # V1 core schema · V2 user name + review snapshot
     └── ...                  #   V3 static QR (vendor_static_qr, cooldown) · V4 vendor_owners join table
+    └── ...                  #   V5 users.password_hash (email/password auth)
 ```
 
 ### Repository pattern
@@ -49,6 +51,19 @@ All repos are `@ApplicationScoped`, inject `io.vertx.mutiny.sqlclient.Pool`, use
 ### Roles
 
 Every account is implicitly a customer. The only stored/elevated role is `tinto.model.Role.BUSINESS`, granted out of band (no API adds it). `user_roles` only persists `BUSINESS`, and a plain customer's `roles` list is empty. The iOS frontend mirrors this with `User.Role.business` plus a separate `UserMode` (customer/business) for the active mode.
+
+### Identity & providers
+
+Identity is **provider-siloed** via the `users (provider, provider_id)` `UNIQUE`
+constraint. OAuth accounts use `provider` = `GOOGLE`/`APPLE`. Email/password
+accounts use `provider = 'EMAIL'`, `provider_id = <lowercased email>`, so email
+uniqueness for EMAIL accounts is enforced by that same index — there is **no
+global `email` unique constraint** (the same address can exist under different
+providers, and an EMAIL account is separate from a same-address Google/Apple
+one; v1 does not link them). `users.password_hash` (V5, BCrypt) is set only for
+EMAIL accounts and is **never** placed on the `User` model — it's read only via
+`UserRepository.findPasswordLoginByEmail`. Registration/login live in
+`AuthService.register` / `loginWithPassword`; the OAuth path stays in `login`.
 
 ### Vendor ownership
 
@@ -71,6 +86,8 @@ See `scripts/src/main/kotlin/tinto/dev/GenerateQR.kt` for the signing pattern.
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | POST | `/auth/login` | — | Exchange Google/Apple token for Tinto JWT |
+| POST | `/auth/register` | — | Create an email/password account (`{ email, password, name? }`); returns Tinto JWT. 400 invalid email / password < 8 chars; 409 email already registered |
+| POST | `/auth/login/email` | — | Email/password login (`{ email, password }`); returns Tinto JWT. 401 with a generic message for both wrong password and unknown email |
 | GET | `/users/{id}` | Bearer (self) | Get own profile (id, email, name, roles) |
 | PATCH | `/users/{id}` | Bearer (self) | Update display name (trimmed, non-blank, ≤100 chars) |
 | DELETE | `/users/{id}` | Bearer (self) | Delete account (`?appleCode=` revokes Apple token); removes owned photos + cascades |
