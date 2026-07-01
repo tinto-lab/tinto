@@ -132,10 +132,10 @@ struct CafeDetailView: View {
                 // Review summary row
                 Group {
                     if isOwner {
-                        reviewSummaryContent
+                        ReviewSummaryRow(reviewVM: reviewVM)
                     } else {
                         NavigationLink(value: ExploreDestination.reviews(cafe)) {
-                            reviewSummaryContent
+                            ReviewSummaryRow(reviewVM: reviewVM)
                         }
                         .buttonStyle(.plain)
                     }
@@ -199,19 +199,13 @@ struct CafeDetailView: View {
                 }
                 .padding(.vertical)
 
-                // Map
-                let location = cafe.location
-                Map(initialPosition: .region(MKCoordinateRegion(
-                    center: CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude),
-                    span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))),
-                    interactionModes: []
-                ) {
-                    Marker(cafe.name, coordinate: CLLocationCoordinate2D(
-                        latitude: location.latitude, longitude: location.longitude))
-                }
-                .frame(height: 250)
-                .cornerRadius(12)
-                .padding(.horizontal)
+                // Map — extracted into a child view with plain value inputs so
+                // SwiftUI can skip re-rendering it while typing in edit mode.
+                CafeMapSection(
+                    name: cafe.name,
+                    latitude: cafe.location.latitude,
+                    longitude: cafe.location.longitude
+                )
 
                 Spacer()
             }
@@ -379,12 +373,55 @@ struct CafeDetailView: View {
         }
     }
 
-    private var reviewSummaryContent: some View {
+    private func shareContent() {
+        var items: [Any] = [cafe.name]
+        if let instagramURL = cafe.instagramURL { items.append(instagramURL) }
+        let activityController = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let rootViewController = windowScene.windows.first?.rootViewController {
+            rootViewController.present(activityController, animated: true)
+        }
+    }
+}
+
+/// Map section extracted into its own view with value-type inputs.
+///
+/// While the owner types in edit mode, every keystroke mutates `@State` on
+/// `CafeDetailView`, re-evaluating its whole body. Keeping the MapKit view in
+/// a child whose inputs (name + coordinates) don't change lets SwiftUI skip
+/// re-rendering it, which keeps typing responsive.
+private struct CafeMapSection: View {
+    let name: String
+    let latitude: Double
+    let longitude: Double
+
+    var body: some View {
+        Map(initialPosition: .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))),
+            interactionModes: []
+        ) {
+            Marker(name, coordinate: CLLocationCoordinate2D(
+                latitude: latitude, longitude: longitude))
+        }
+        .frame(height: 250)
+        .cornerRadius(12)
+        .padding(.horizontal)
+    }
+}
+
+/// Review summary extracted into its own view so keystrokes in the parent's
+/// edit fields don't rebuild it; it only re-renders when the observed
+/// `ReviewViewModel.summary` actually changes.
+private struct ReviewSummaryRow: View {
+    let reviewVM: ReviewViewModel
+
+    var body: some View {
         let count = reviewVM.summary?.totalCount ?? 0
         let avgText = count > 0
             ? String(format: "%.1f", reviewVM.summary!.averageRating)
             : "-"
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "star")
                     .foregroundStyle(Color.claudeInk)
@@ -406,16 +443,6 @@ struct CafeDetailView: View {
         .padding(.vertical, 12)
         .background(Color(.systemBackground))
         .cornerRadius(10)
-    }
-
-    private func shareContent() {
-        var items: [Any] = [cafe.name]
-        if let instagramURL = cafe.instagramURL { items.append(instagramURL) }
-        let activityController = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-           let rootViewController = windowScene.windows.first?.rootViewController {
-            rootViewController.present(activityController, animated: true)
-        }
     }
 }
 
