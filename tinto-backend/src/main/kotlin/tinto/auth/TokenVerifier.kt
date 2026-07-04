@@ -39,8 +39,13 @@ class GoogleTokenVerifier(
     }
 
     fun verify(token: String): ProviderClaims {
-        val aud: String = JsonWebSignature.parse(GsonFactory.getDefaultInstance(), token).payload.audience as? String
-            ?: throw IllegalArgumentException("Google ID token missing aud claim")
+        val rawAud = JsonWebSignature.parse(GsonFactory.getDefaultInstance(), token).payload.audience
+        val aud: String = when (rawAud) {
+            is String -> rawAud
+            is List<*> -> rawAud.filterIsInstance<String>().firstOrNull()
+                ?: throw IllegalArgumentException("Google ID token missing aud claim")
+            else -> throw IllegalArgumentException("Google ID token missing aud claim")
+        }
 
         val verifier = verifiersByClientId[aud]
             ?: throw IllegalArgumentException("Google ID token audience not recognized: $aud")

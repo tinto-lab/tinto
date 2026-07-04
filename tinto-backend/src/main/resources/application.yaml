@@ -41,10 +41,6 @@ tinto:
       team-id: K3P9H9AV22
       key-id: QQG385K2V2
       private-key: ${APPLE_PRIVATE_KEY:AuthKey_QQG385K2V2.p8}
-  storage:
-    gcs:
-      bucket: tinto-photos-dev
-      public-url-prefix: http://localhost:4443/tinto-photos-dev
 
 "%prod":
   quarkus:
@@ -72,6 +68,11 @@ tinto:
     http:
       body:
         uploads-directory: file-uploads
+  tinto:
+    storage:
+      gcs:
+        bucket: tinto-photos-dev
+        public-url-prefix: http://localhost:4443/tinto-photos-dev
 
 "%test":
   quarkus:
