@@ -5,7 +5,8 @@ Tinto is a loyalty and discovery app for coffee shops. Monorepo with two sub-pro
 ```
 tinto/
 ├── tinto-backend/   # REST API (Quarkus, Kotlin, PostgreSQL)
-└── tinto-ios/       # iOS client (SwiftUI, MVVM)
+├── tinto-ios/       # iOS client (SwiftUI, MVVM)
+└── tinto-android/   # Android client (Kotlin, Jetpack Compose, MVVM)
 ```
 
 ---
@@ -252,3 +253,44 @@ Every view must apply `Color.claudeBackground.ignoresSafeArea()` as its page bac
 .background(Color.claudeBackground.ignoresSafeArea())
 ```
 
+
+---
+
+## tinto-android
+
+**Stack:** Kotlin · Jetpack Compose · Material 3 · MVVM (`ViewModel` + `StateFlow`) · OkHttp · kotlinx.serialization · Credential Manager (Google Sign-In) · CameraX + ML Kit (QR scan) · ZXing (QR generation) · Coil · min SDK 26
+
+**Build tool:** Gradle (version catalog in `gradle/libs.versions.toml`). Open in Android Studio to sync/build; there is no committed Gradle wrapper jar yet.
+
+### Key directories
+
+```
+app/src/main/java/com/tinto/android/
+├── Config.kt            # BASE_URL from BuildConfig: debug → http://10.0.2.2:8080, release → Cloud Run
+├── TintoApp.kt          # Application: Prefs.init + AuthTokenStore.init
+├── core/                # ApiClient (single OkHttp entry point), AuthTokenStore, Prefs, ApiJson
+├── model/Models.kt      # Serializable data classes; @SerialName("vendorId") maps to cafeId
+├── auth/                # AuthenticationService — Google via Credential Manager + email/password
+├── checkin/CheckIn.kt   # RS256 QR-JWT verification (embedded public key) + POST /check-in
+├── viewmodel/           # 1:1 ports of the iOS ViewModels
+└── ui/
+    ├── AppView.kt       # Mode-dependent bottom tabs + session-expiry banner
+    ├── navigation/      # Routes: Cafe is passed as URL-encoded JSON nav argument
+    ├── theme/           # Claude color tokens (light/dark) + ThemePreference
+    ├── components/      # CardView, InfoRow, PhotoCarousel, ConfettiView, title bars
+    └── screens/         # One Compose screen per iOS view
+```
+
+### Conventions (mirror tinto-ios)
+
+- All HTTP goes through `core/ApiClient` (never OkHttp directly in a ViewModel). It injects the Bearer token, throws `ApiError` with the server's `message`, and clears the token on 401.
+- Only the five Claude color tokens in `ui/theme/Color.kt` (`ink`, `subtle`, `sand`, `background`, `crail`); map new UI to these — never add tokens.
+- `activityViewModel(key = "…-$cafeId")` in `ui/ViewModelHelpers.kt` ports the iOS `CafeVMStore`: per-cafe loyalty/review VMs survive back-navigation.
+- Auth-gated UI observes `AuthTokenStore.tokenFlow` (analog of `@Environment(AuthTokenStore.self)`).
+- Root tab screens use `LargeTitle`, pushed screens use `InlineTitleBar` — the analogs of the iOS large/inline navigation titles.
+
+### Platform differences vs iOS
+
+- No Sign in with Apple (no Android SDK); Google + email/password only. `GOOGLE_WEB_CLIENT_ID` in `app/build.gradle.kts` must be set to the **web** OAuth client ID or the Google button shows "not configured".
+- Embedded map replaced by an "Open in Maps" `geo:` intent row (no keyless embedded map on Android).
+- Mail flows (support, business signup) use `mailto:` intents; web pages open in Custom Tabs.
