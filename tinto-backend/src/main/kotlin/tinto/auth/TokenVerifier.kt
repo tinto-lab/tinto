@@ -1,9 +1,10 @@
 package tinto.auth
 
 import com.google.auth.oauth2.TokenVerifier as GoogleAuthTokenVerifier
+import com.google.api.client.json.webtoken.JsonWebSignature
+import com.google.api.client.json.gson.GsonFactory
 import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
-import jakarta.inject.Inject
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jose4j.jwk.HttpsJwks
 import org.jose4j.keys.resolvers.HttpsJwksVerificationKeyResolver
@@ -22,30 +23,34 @@ interface TokenVerifier {
 
 @ApplicationScoped
 class GoogleTokenVerifier(
-    @param:ConfigProperty(name = "tinto.auth.google.client-id") private val clientId: String
+    @param:ConfigProperty(name = "tinto.auth.google.client-ids") private val clientIds: List<String>
 ) {
 
-    private lateinit var verifier: GoogleAuthTokenVerifier
+    private lateinit var verifiersByClientId: Map<String, GoogleAuthTokenVerifier>
 
     @PostConstruct
     fun init() {
-        verifier = GoogleAuthTokenVerifier.newBuilder()
-            .setAudience(clientId)
-            .setIssuer("https://accounts.google.com")
-            .build()
+        verifiersByClientId = clientIds.associateWith { id ->
+            GoogleAuthTokenVerifier.newBuilder()
+                .setAudience(id)
+                .setIssuer("https://accounts.google.com")
+                .build()
+        }
     }
 
     fun verify(token: String): ProviderClaims {
-        val jws = try {
-            verifier.verify(token)
+        val aud: String = JsonWebSignature.parse(GsonFactory.getDefaultInstance(), token).payload.audience as? String
+            ?: throw IllegalArgumentException("Google ID token missing aud claim")
+
+        val verifier = verifiersByClientId[aud]
+            ?: throw IllegalArgumentException("Google ID token audience not recognized: $aud")
+
+        val payload = try {
+            verifier.verify(token).payload
         } catch (e: GoogleAuthTokenVerifier.VerificationException) {
             throw IllegalArgumentException("Invalid or expired Google ID token", e)
         }
-        val payload = jws.payload
-        return ProviderClaims(
-            sub = payload.subject,
-            email = payload["email"] as String,
-        )
+        return ProviderClaims(sub = payload.subject, email = payload["email"] as String)
     }
 }
 
