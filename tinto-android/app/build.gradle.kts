@@ -1,7 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -30,8 +36,9 @@ android {
         }
         create("localDevice") {
             dimension = "env"
-            // Physical device on the same WiFi — use the host machine's LAN IP.
-            buildConfigField("String", "BASE_URL", "\"http://192.168.1.210:8080\"")
+            // Physical device on the same WiFi — set LOCAL_DEVICE_IP in local.properties.
+            val ip = localProps.getProperty("LOCAL_DEVICE_IP", "192.168.1.210")
+            buildConfigField("String", "BASE_URL", "\"http://$ip:8080\"")
         }
     }
 
