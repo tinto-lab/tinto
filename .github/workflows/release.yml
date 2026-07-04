@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    name: Bump versions and create releases
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get PR labels and changed files
+        id: ctx
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          echo "labels=$LABELS" >> $GITHUB_OUTPUT
+
+          # Collect changed files
+          CHANGED=$(gh pr view $PR_NUMBER --json files --jq '[.files[].path] | join(" ")')
+          echo "changed=$CHANGED" >> $GITHUB_OUTPUT
+
+      - name: Process releases
+        env:
+          LABELS: ${{ steps.ctx.outputs.labels }}
+          CHANGED: ${{ steps.ctx.outputs.changed }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          bump_version() {
+            local tag=$1 bump=$2
+            # Strip prefix and 'v', e.g. ios/v1.0.1 -> 1.0.1
+            local version=${tag##*/v}
+            IFS='.' read -r major minor patch <<< "$version"
+            case $bump in
+              major) echo "$((major+1)).0.0" ;;
+              minor) echo "${major}.$((minor+1)).0" ;;
+              patch) echo "${major}.${minor}.$((patch+1))" ;;
+            esac
+          }
+
+          latest_tag() {
+            local prefix=$1
+            git tag -l "${prefix}/v*" --sort=-version:refname | head -1
+          }
+
+          warn_mismatch() {
+            local project=$1 dir=$2
+            if ! echo "$CHANGED" | grep -q "$dir"; then
+              gh pr comment $PR_NUMBER --body \
+                "⚠️ **Version label mismatch**: A \`${project}:*\` label was applied but no files under \`${dir}\` were changed in this PR. Please double-check the label."
+            fi
+          }
+
+          create_release() {
+            local project=$1 dir=$2
+
+            # Find bump type
+            local bump=""
+            for b in major minor patch; do
+              if echo "$LABELS" | grep -q "\"${project}:${b}\""; then
+                bump=$b
+                break
+              fi
+            done
+            [ -z "$bump" ] && return
+
+            warn_mismatch "$project" "$dir"
+
+            local latest
+            latest=$(latest_tag "$project")
+            local base_version="0.0.0"
+            [ -n "$latest" ] && base_version=${latest##*/v}
+
+            # Compute new version
+            IFS='.' read -r major minor patch <<< "$base_version"
+            case $bump in
+              major) new_version="$((major+1)).0.0" ;;
+              minor) new_version="${major}.$((minor+1)).0" ;;
+              patch) new_version="${major}.${minor}.$((patch+1))" ;;
+            esac
+
+            local new_tag="${project}/v${new_version}"
+            echo "Creating $new_tag (bump: $bump from ${latest:-none})"
+
+            git tag "$new_tag"
+            git push origin "$new_tag"
+
+            local title
+            title="$(tr '[:lower:]' '[:upper:]' <<< ${project:0:1})${project:1} v${new_version}"
+            gh release create "$new_tag" \
+              --generate-notes \
+              --title "$title"
+          }
+
+          # Skip everything if no-release
+          if echo "$LABELS" | grep -q '"no-release"'; then
+            echo "no-release label found — skipping all version bumps"
+            exit 0
+          fi
+
+          create_release "ios"     "tinto-ios/"
+          create_release "android" "tinto-android/"
+          create_release "backend" "tinto-backend/"

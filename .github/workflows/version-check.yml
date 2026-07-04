@@ -1,0 +1,34 @@
+name: Version Label Check
+
+on:
+  pull_request:
+    types: [opened, labeled, unlabeled, synchronize]
+    branches: [main]
+
+jobs:
+  check-label:
+    name: Require version label
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for version or no-release label
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          KNOWN=(
+            ios:patch ios:minor ios:major
+            android:patch android:minor android:major
+            backend:patch backend:minor backend:major
+            no-release
+          )
+          for label in "${KNOWN[@]}"; do
+            if echo "$LABELS" | grep -q "\"$label\""; then
+              echo "Found label: $label"
+              exit 0
+            fi
+          done
+          echo "❌ PR must have at least one version label:"
+          echo "   ios:patch | ios:minor | ios:major"
+          echo "   android:patch | android:minor | android:major"
+          echo "   backend:patch | backend:minor | backend:major"
+          echo "   no-release"
+          exit 1
