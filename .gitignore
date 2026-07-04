@@ -1,10 +1,2 @@
 # macOS
 .DS_Store
-
-# Android
-tinto-android/.gradle/
-tinto-android/build/
-tinto-android/app/build/
-tinto-android/local.properties
-tinto-android/**/*.iml
-tinto-android/.idea/
