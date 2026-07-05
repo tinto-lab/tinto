@@ -1,5 +1,7 @@
 package com.tinto.android.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -24,7 +26,15 @@ import com.tinto.android.viewmodel.AuthenticationViewModel
 
 @Composable
 fun TintoNavHost(navController: NavHostController, authViewModel: AuthenticationViewModel) {
-    NavHost(navController = navController, startDestination = Routes.EXPLORE) {
+    NavHost(
+        navController = navController,
+        startDestination = Routes.EXPLORE,
+        // No transitions: the library's default 700ms crossfade makes navigation feel slow.
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
+    ) {
 
         // MARK: Root tabs
 
