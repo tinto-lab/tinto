@@ -9,6 +9,8 @@
 .cxx
 local.properties
 app/build
+app/device/
+app/emulator/
 PLAY_STORE_CHECKLIST.md
 tinto-keystore.jks
 keystore.properties
