@@ -10,6 +10,10 @@ val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+val keystoreProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 android {
     namespace = "com.tinto.android"
     compileSdk = 35
@@ -34,7 +38,7 @@ android {
             // Android emulator reaches the host machine's localhost via 10.0.2.2.
             buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080\"")
         }
-        create("localDevice") {
+        create("device") {
             dimension = "env"
             // Physical device on the same WiFi — set LOCAL_DEVICE_IP in local.properties.
             val ip = localProps.getProperty("LOCAL_DEVICE_IP", "192.168.1.210")
@@ -42,14 +46,25 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(keystoreProps.getProperty("storeFile", ""))
+            storePassword = keystoreProps.getProperty("storePassword", "")
+            keyAlias = keystoreProps.getProperty("keyAlias", "")
+            keyPassword = keystoreProps.getProperty("keyPassword", "")
+        }
+    }
+
     buildTypes {
         debug {}
         release {
+            signingConfig = signingConfigs.getByName("release")
             buildConfigField(
                 "String", "BASE_URL",
                 "\"https://tinto-backend-173585933540.europe-west1.run.app\""
             )
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

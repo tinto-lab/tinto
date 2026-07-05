@@ -9,3 +9,6 @@
 .cxx
 local.properties
 app/build
+PLAY_STORE_CHECKLIST.md
+tinto-keystore.jks
+keystore.properties
