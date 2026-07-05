@@ -1,0 +1,8 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background: warm sand -->
+  <rect width="512" height="512" rx="115" fill="#EDE9E3"/>
+  <!-- Material Icons: coffee (filled) — centered, scaled to fill icon -->
+  <g transform="translate(76, 52) scale(15)">
+    <path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#1A1815"/>
+  </g>
+</svg>

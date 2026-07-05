@@ -1,0 +1,67 @@
+<svg viewBox="0 0 1024 500" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1024" height="500" fill="#EDE9E3"/>
+
+  <!-- Left: branding -->
+  <rect x="72" y="148" width="144" height="144" rx="32" fill="#EDE9E3"/>
+  <g transform="translate(84, 156) scale(5)">
+    <path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#1A1815"/>
+  </g>
+  <text x="232" y="215" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700" fill="#1A1815" letter-spacing="-2">tinto</text>
+  <text x="234" y="248" font-family="-apple-system, 'Helvetica Neue', sans-serif" font-size="18" fill="#787068" letter-spacing="2">COFFEE LOYALTY &amp; DISCOVERY</text>
+
+  <line x1="72" y1="334" x2="556" y2="334" stroke="#1A1815" stroke-width="1" opacity="0.15"/>
+  <text x="74" y="368" font-family="-apple-system, sans-serif" font-size="17" fill="#787068">Discover cafes</text>
+  <circle cx="200" cy="362" r="3" fill="#787068" opacity="0.4"/>
+  <text x="212" y="368" font-family="-apple-system, sans-serif" font-size="17" fill="#787068">Collect stamps</text>
+  <circle cx="348" cy="362" r="3" fill="#787068" opacity="0.4"/>
+  <text x="360" y="368" font-family="-apple-system, sans-serif" font-size="17" fill="#787068">Earn free coffee</text>
+
+  <!-- Phone 1 — Explore (198x440, 9:20 ratio) -->
+  <rect x="582" y="30" width="198" height="440" rx="28" fill="#1A1815"/>
+  <rect x="590" y="38" width="182" height="424" rx="22" fill="#F5F2EE"/>
+  <circle cx="681" cy="55" r="6" fill="#1A1815"/>
+  <text x="606" y="102" font-family="-apple-system, sans-serif" font-size="18" font-weight="700" fill="#1A1815">Explore</text>
+  <rect x="600" y="110" width="154" height="24" rx="10" fill="#EDE9E3"/>
+  <text x="614" y="127" font-family="-apple-system, sans-serif" font-size="10" fill="#787068">Search cafes...</text>
+  <rect x="600" y="140" width="154" height="42" rx="10" fill="white"/>
+  <text x="612" y="157" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#1A1815">The Daily Grind</text>
+  <text x="612" y="172" font-family="-apple-system, sans-serif" font-size="9" fill="#787068">124 Market Street</text>
+  <rect x="600" y="188" width="154" height="42" rx="10" fill="white"/>
+  <text x="612" y="205" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#1A1815">Blue Bottle Coffee</text>
+  <text x="612" y="220" font-family="-apple-system, sans-serif" font-size="9" fill="#787068">66 Mint Plaza</text>
+  <rect x="600" y="236" width="154" height="42" rx="10" fill="white"/>
+  <text x="612" y="253" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#1A1815">Ritual Coffee Roasters</text>
+  <text x="612" y="268" font-family="-apple-system, sans-serif" font-size="9" fill="#787068">1026 Valencia Street</text>
+  <rect x="600" y="284" width="154" height="42" rx="10" fill="white"/>
+  <text x="612" y="301" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#1A1815">Sightglass Coffee</text>
+  <text x="612" y="316" font-family="-apple-system, sans-serif" font-size="9" fill="#787068">270 7th Street</text>
+
+  <!-- Phone 2 — Loyalty Card (198x440, 9:20 ratio) -->
+  <rect x="800" y="30" width="198" height="440" rx="28" fill="#1A1815"/>
+  <rect x="808" y="38" width="182" height="424" rx="22" fill="#F5F2EE"/>
+  <circle cx="899" cy="55" r="6" fill="#1A1815"/>
+  <text x="899" y="102" font-family="-apple-system, sans-serif" font-size="15" font-weight="700" fill="#1A1815" text-anchor="middle">Loyalty Card</text>
+
+  <rect x="816" y="112" width="164" height="100" rx="12" fill="white"/>
+  <g transform="translate(823,118) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <g transform="translate(847,118) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <g transform="translate(871,118) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <g transform="translate(895,118) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <g transform="translate(919,118) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <line x1="816" y1="148" x2="980" y2="148" stroke="#EDE9E3" stroke-width="1"/>
+  <text x="823" y="162" font-family="-apple-system, sans-serif" font-size="8.5" fill="#787068">The Daily Grind</text>
+  <rect x="816" y="170" width="164" height="32" rx="16" fill="#EDE9E3"/>
+  <circle cx="840" cy="186" r="14" fill="#C15F3C"/>
+  <text x="840" y="191" font-family="-apple-system, sans-serif" font-size="14" fill="white" text-anchor="middle">›</text>
+  <text x="866" y="190" font-family="-apple-system, sans-serif" font-size="9" fill="#787068">Slide to redeem</text>
+
+  <rect x="816" y="220" width="164" height="92" rx="12" fill="white"/>
+  <g transform="translate(823,228) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <g transform="translate(847,228) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#C15F3C"/></g>
+  <g transform="translate(871,228) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#D4C5BB" opacity="0.5"/></g>
+  <g transform="translate(895,228) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#D4C5BB" opacity="0.5"/></g>
+  <g transform="translate(919,228) scale(0.75)"><path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z" fill="#D4C5BB" opacity="0.5"/></g>
+  <line x1="816" y1="258" x2="980" y2="258" stroke="#EDE9E3" stroke-width="1"/>
+  <text x="823" y="272" font-family="-apple-system, sans-serif" font-size="8.5" fill="#787068">The Daily Grind</text>
+  <text x="823" y="286" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" fill="#1A1815">2 stamps to go</text>
+</svg>
