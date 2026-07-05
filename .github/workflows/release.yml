@@ -26,11 +26,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          echo "labels=$LABELS" >> $GITHUB_OUTPUT
+          # LABELS is a multiline JSON array — use heredoc syntax for GITHUB_OUTPUT
+          {
+            echo 'labels<<__EOF__'
+            echo "$LABELS"
+            echo '__EOF__'
+          } >> "$GITHUB_OUTPUT"
 
           # Collect changed files
           CHANGED=$(gh pr view $PR_NUMBER --json files --jq '[.files[].path] | join(" ")')
-          echo "changed=$CHANGED" >> $GITHUB_OUTPUT
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
 
       - name: Process releases
         env:
