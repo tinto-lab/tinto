@@ -82,6 +82,15 @@ android {
 }
 
 dependencies {
+    constraints {
+        // ML Kit barcode-scanning pins firebase-components:16.1.0 (2020), whose
+        // consumer ProGuard rules predate R8 full mode and let R8 strip the
+        // reflectively-invoked registrar constructors, crashing
+        // BarcodeScanning.getClient() in release builds. 18.0.1 is the first
+        // version shipping the fixed rule (-keep ... { void <init>(); }).
+        implementation("com.google.firebase:firebase-components:18.0.1")
+    }
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
