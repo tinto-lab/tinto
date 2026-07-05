@@ -28,6 +28,7 @@ dependencies {
     implementation 'org.testcontainers:testcontainers'
     implementation 'com.google.cloud:google-cloud-storage:2.49.0'
     implementation 'io.quarkus:quarkus-elytron-security-common'
+    implementation 'io.quarkus:quarkus-config-yaml'
     testImplementation 'io.quarkus:quarkus-junit'
     testImplementation 'io.rest-assured:rest-assured'
     testImplementation 'io.quarkus:quarkus-test-security'

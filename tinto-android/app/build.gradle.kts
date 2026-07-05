@@ -1,8 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -19,14 +24,26 @@ android {
         // Google Sign-In *web* client ID (OAuth 2.0 "Web application" client from the
         // same Google Cloud project as the backend's accepted audience). Empty string
         // disables the Google button, mirroring the iOS "not configured" state.
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"173585933540-t53bosiuqdqc9kt8v4okui9muhha2mde.apps.googleusercontent.com\"")
     }
 
-    buildTypes {
-        debug {
+    flavorDimensions += "env"
+    productFlavors {
+        create("emulator") {
+            dimension = "env"
             // Android emulator reaches the host machine's localhost via 10.0.2.2.
             buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080\"")
         }
+        create("localDevice") {
+            dimension = "env"
+            // Physical device on the same WiFi — set LOCAL_DEVICE_IP in local.properties.
+            val ip = localProps.getProperty("LOCAL_DEVICE_IP", "192.168.1.210")
+            buildConfigField("String", "BASE_URL", "\"http://$ip:8080\"")
+        }
+    }
+
+    buildTypes {
+        debug {}
         release {
             buildConfigField(
                 "String", "BASE_URL",
@@ -37,11 +54,11 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin {
+        jvmToolchain(25)
     }
     buildFeatures {
         compose = true

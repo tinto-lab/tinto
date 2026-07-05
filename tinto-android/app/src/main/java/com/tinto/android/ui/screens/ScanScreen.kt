@@ -251,7 +251,7 @@ private fun CheckInSheet(
                             isCheckingIn = true
                             errorMessage = null
                             try {
-                                CheckInService.verifyAndDecodeJwt(token)
+                                CheckInService.decodeJwt(token)
                                 CheckInService.postCheckIn(token)
                                 val cafe = CheckInService.fetchCafe(CheckInService.decodeCafeId(token))
                                 checkInSucceeded = true

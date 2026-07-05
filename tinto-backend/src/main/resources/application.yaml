@@ -1,0 +1,82 @@
+quarkus:
+  http:
+    host: 0.0.0.0
+    limits:
+      max-body-size: 20M
+  vertx:
+    prefer-native-transport: true
+  datasource:
+    db-kind: postgresql
+    devservices:
+      image-name: postgres:18-alpine
+  flyway:
+    migrate-at-start: true
+  analytics:
+    disabled: true
+
+mp:
+  jwt:
+    verify:
+      issuer: https://tinto.app
+      publickey:
+        location: ${JWT_PUBLIC_KEY_LOCATION:publicKey.pem}
+
+smallrye:
+  jwt:
+    sign:
+      key:
+        location: ${JWT_PRIVATE_KEY_LOCATION:privateKey.pem}
+
+tinto:
+  auth:
+    jwt:
+      expires-in: ${JWT_EXPIRES_IN:PT10M}
+    google:
+      # TODO: migrate iOS client (pristine-surf-480504-a0) to tinto-499311 and remove first entry
+      client-ids:
+        - 297464887790-fjc2glduljmf65vg040b4pcae81jukic.apps.googleusercontent.com
+        - 173585933540-t53bosiuqdqc9kt8v4okui9muhha2mde.apps.googleusercontent.com
+    apple:
+      client-id: com.weiwang.tinto
+      team-id: K3P9H9AV22
+      key-id: QQG385K2V2
+      private-key: ${APPLE_PRIVATE_KEY:AuthKey_QQG385K2V2.p8}
+
+"%prod":
+  quarkus:
+    datasource:
+      username: ${DB_USERNAME:tinto}
+      password: ${DB_PASSWORD:tinto}
+      reactive:
+        url: ${DB_REACTIVE_URL:postgresql://localhost:5432/tinto}
+      jdbc:
+        url: ${DB_JDBC_URL:jdbc:postgresql://localhost:5432/tinto}
+    http:
+      limits:
+        max-form-attribute-size: 20M
+      body:
+        uploads-directory: /tmp
+  tinto:
+    storage:
+      gcs:
+        project-id: ${GCP_PROJECT_ID:my-gcp-project}
+        bucket: ${GCS_BUCKET:tinto-vendor-photos}
+        public-url-prefix: ${GCS_PUBLIC_URL_PREFIX:https://storage.googleapis.com/tinto-vendor-photos}
+
+"%dev":
+  quarkus:
+    http:
+      body:
+        uploads-directory: file-uploads
+  tinto:
+    storage:
+      gcs:
+        bucket: tinto-photos-dev
+        public-url-prefix: http://localhost:4443/tinto-photos-dev
+
+"%test":
+  quarkus:
+    devservices:
+      enabled: false
+    flyway:
+      clean-disabled: false
