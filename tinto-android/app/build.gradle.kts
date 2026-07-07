@@ -19,7 +19,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.tinto.android"
+        // Play Store package identity. Note this differs from `namespace` above
+        // (the code/R-class package): `com.tinto.android` was already taken on
+        // Play, so the published app uses `com.tinto.tintolab.android`. The
+        // FileProvider authority derives from this via ${applicationId}.
+        applicationId = "com.tinto.tintolab.android"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
