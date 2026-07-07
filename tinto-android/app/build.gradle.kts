@@ -81,6 +81,22 @@ android {
     }
 }
 
+// The `env` flavor dimension exists only to point *debug* builds at a local
+// backend (emulator → 10.0.2.2, device → LAN IP). The `release` build type
+// overrides BASE_URL to the prod Cloud Run URL regardless of flavor, so the two
+// release variants would be byte-for-byte identical. Disable every release
+// variant except `device` so `./gradlew bundleRelease` yields a single,
+// unambiguous AAB to upload to Play.
+androidComponents {
+    beforeVariants { variant ->
+        if (variant.buildType == "release" &&
+            variant.productFlavors.any { (dimension, flavor) -> dimension == "env" && flavor != "device" }
+        ) {
+            variant.enable = false
+        }
+    }
+}
+
 dependencies {
     constraints {
         // ML Kit barcode-scanning pins firebase-components:16.1.0 (2020), whose
