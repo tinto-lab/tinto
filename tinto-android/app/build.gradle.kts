@@ -19,7 +19,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.tinto.android"
+        // Play Store package identity. Note this differs from `namespace` above
+        // (the code/R-class package): `com.tinto.android` was already taken on
+        // Play, so the published app uses `com.tinto.tintolab.android`. The
+        // FileProvider authority derives from this via ${applicationId}.
+        applicationId = "com.tinto.tintolab.android"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -78,6 +82,22 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+// The `env` flavor dimension exists only to point *debug* builds at a local
+// backend (emulator → 10.0.2.2, device → LAN IP). The `release` build type
+// overrides BASE_URL to the prod Cloud Run URL regardless of flavor, so the two
+// release variants would be byte-for-byte identical. Disable every release
+// variant except `device` so `./gradlew bundleRelease` yields a single,
+// unambiguous AAB to upload to Play.
+androidComponents {
+    beforeVariants { variant ->
+        if (variant.buildType == "release" &&
+            variant.productFlavors.any { (dimension, flavor) -> dimension == "env" && flavor != "device" }
+        ) {
+            variant.enable = false
+        }
     }
 }
 
