@@ -1,0 +1,8 @@
+01-explore: Explore screen listing nearby coffee shops with a search bar.
+02-cafe-detail: Cafe detail screen with rating, actions, and contact info.
+03-loyalty-card: Loyalty card screen with coffee stamps and a slide-to-redeem reward.
+04-reviews: Reviews screen showing average rating and customer reviews.
+08-owner-qr-code: Business check-in QR code screen for customers to scan.
+09-checkin-scan: Scan screen with a QR scanning frame to check in at a cafe.
+11-checkin-success: Check-in success screen with a confirmation checkmark and confetti.
+12-checkin-stamp: Loyalty card earning a new stamp with a celebratory confetti burst.

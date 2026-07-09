@@ -26,8 +26,8 @@ android {
         applicationId = "com.tinto.tintolab.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         // Google Sign-In *web* client ID (OAuth 2.0 "Web application" client from the
         // same Google Cloud project as the backend's accepted audience). Empty string
