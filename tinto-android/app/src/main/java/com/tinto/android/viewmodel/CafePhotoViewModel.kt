@@ -5,6 +5,7 @@ import com.tinto.android.core.ApiClient
 import com.tinto.android.core.ApiClientProtocol
 import com.tinto.android.core.ApiJson
 import com.tinto.android.model.CafePhoto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,8 @@ class CafePhotoViewModel(
         try {
             val data = apiClient.get(ApiClient.url("/vendors/$cafeId/photos"))
             _photos.value = ApiJson.decodeFromString<List<CafePhoto>>(String(data))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _error.value = e.message
         } finally {
@@ -47,6 +50,8 @@ class CafePhotoViewModel(
                 fieldName = "photo", data = imageData, mimeType = mimeType, fileName = "photo.jpg",
             )
             _photos.value = _photos.value + ApiJson.decodeFromString<CafePhoto>(String(data))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _error.value = e.message
         }
@@ -60,6 +65,8 @@ class CafePhotoViewModel(
             )
             val updated = ApiJson.decodeFromString<CafePhoto>(String(data))
             _photos.value = _photos.value.map { if (it.id == photoId) updated else it }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _error.value = e.message
         }
@@ -69,6 +76,8 @@ class CafePhotoViewModel(
         try {
             apiClient.delete(ApiClient.url("/vendors/$cafeId/photos/$photoId"))
             _photos.value = _photos.value.filterNot { it.id == photoId }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _error.value = e.message
         }
