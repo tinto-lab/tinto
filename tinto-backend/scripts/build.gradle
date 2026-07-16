@@ -1,5 +1,5 @@
 plugins {
-    id 'org.jetbrains.kotlin.jvm' version "2.3.21"
+    id 'org.jetbrains.kotlin.jvm' version "2.4.10"
 }
 
 repositories {
@@ -15,8 +15,8 @@ dependencies {
     // Explicitly declare deps that are 'implementation' (not exported) in the main project
     implementation 'io.smallrye:smallrye-jwt-build'
     // QR code generation
-    implementation 'com.google.zxing:core:3.5.3'
-    implementation 'com.google.zxing:javase:3.5.3'
+    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'com.google.zxing:javase:3.5.4'
 }
 
 java {
